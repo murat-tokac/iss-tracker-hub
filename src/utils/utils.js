@@ -219,3 +219,56 @@ export function haversineDistance(lat1, lon1, lat2, lon2) {
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
 }
+
+/**
+ * Calculates the solar subsolar point (latitude and longitude) for a given date.
+ * Useful for Day/Night terminator visualization.
+ * @param {Date} date - The date/time to calculate for (defaults to now)
+ * @returns {{lat: number, lng: number}} Latitude and longitude of the sun
+ */
+export function getSunPosition(date = new Date()) {
+    const time = date.getTime();
+    const julianDate = (time / 86400000) + 2440587.5;
+    const n = julianDate - 2451545.0; // days since J2000.0
+
+    // Mean longitude of the Sun
+    let L = (280.460 + 0.9856474 * n) % 360;
+    if (L < 0) L += 360;
+
+    // Mean anomaly of the Sun
+    let g = (357.528 + 0.9856003 * n) % 360;
+    if (g < 0) g += 360;
+    const gRad = g * Math.PI / 180;
+
+    // Ecliptic longitude
+    const lambda = L + 1.915 * Math.sin(gRad) + 0.020 * Math.sin(2 * gRad);
+    const lambdaRad = lambda * Math.PI / 180;
+
+    // Obliquity of the ecliptic
+    const epsilon = 23.439 - 0.0000004 * n;
+    const epsilonRad = epsilon * Math.PI / 180;
+
+    // Right ascension and declination
+    const alphaRad = Math.atan2(Math.cos(epsilonRad) * Math.sin(lambdaRad), Math.cos(lambdaRad));
+    const deltaRad = Math.asin(Math.sin(epsilonRad) * Math.sin(lambdaRad));
+
+    // Greenwich Mean Sidereal Time
+    let gmst = (280.46061837 + 360.98564736629 * n) % 360;
+    if (gmst < 0) gmst += 360;
+    const gmstRad = gmst * Math.PI / 180;
+
+    const declination = deltaRad * 180 / Math.PI; // Latitude
+
+    const hourAngleRad = alphaRad - gmstRad;
+    let rightAscension = hourAngleRad * 180 / Math.PI;
+    
+    // Convert right ascension to longitude
+    let lng = -rightAscension;
+    while (lng < -180) lng += 360;
+    while (lng > 180) lng -= 360;
+
+    return {
+        lat: declination,
+        lng: lng
+    };
+}

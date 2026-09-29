@@ -63,3 +63,14 @@
     transform: translateY(-50%) !important;
 }
 */
+
+/* Fix MapLibre controls overlapping the header */
+.maplibregl-ctrl-top-left {
+    top: 80px !important; /* Push down below the top header */
+    left: 24px !important;
+}
+
+.maplibregl-ctrl-top-right {
+    top: 80px !important;
+    right: 400px !important; /* Push away from the right panel if placed there */
+}

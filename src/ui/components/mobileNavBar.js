@@ -50,7 +50,7 @@ export function createMobileNavBar(actions) {
     const tabs = [
         { id: "map", icon: ICONS.map, label: t('navMap') || "Harita" },
         { id: "telemetry", icon: ICONS.activity, label: t('navTelemetry') || "Bilgi" },
-        // { id: "nasa", icon: ICONS.video || ICONS.play, label: "NASA" }, // Temporarily disabled
+        { id: "nasa", icon: ICONS.video || ICONS.play, label: "NASA" },
         { id: "passes", icon: ICONS.globe, label: t('navPasses') || "Geçiş" }
     ];
 

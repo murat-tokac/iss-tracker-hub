@@ -34,7 +34,6 @@
   },
   "dependencies": {
     "date-fns": "^4.1.0",
-    "firebase": "^12.7.0",
     "globe.gl": "^2.45.0",
     "maplibre-gl": "^5.15.0",
     "satellite.js": "^6.0.1",

@@ -1,7 +1,6 @@
 // src/services/passNotification.js
 // ISS Pass Notification Service - Calendar export and browser notifications
 
-import { getUser } from './authService.js';
 import { getPreferences, setPassNotifications } from './userPreferences.js';
 import { t, getCurrentLanguage } from '../i18n/i18n.js';
 

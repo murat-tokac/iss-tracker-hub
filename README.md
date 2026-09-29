@@ -148,19 +148,7 @@ npm run preview
 
 ## 🔧 Configuration
 
-### Environment Variables
-
-Create a `.env` file in the project root:
-
-```bash
-# MapTiler API Key (Required for 2D map)
-VITE_MAPTILER_API_KEY=your_maptiler_key
-
-# Firebase (Optional - for future authentication)
-VITE_FIREBASE_API_KEY=your_firebase_key
-VITE_FIREBASE_AUTH_DOMAIN=your-app.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your-project-id
-```
+No environment variables are required! The application uses completely free public APIs and tile servers out of the box.
 
 ### Application Config
 
@@ -243,7 +231,7 @@ iss-tracker-hub/
 - [ ] Push notifications for passes
 - [ ] Multiple satellite tracking
 - [ ] Historical pass data
-- [ ] User accounts & saved locations
+- [ ] Saved locations (localStorage)
 
 ## 🤝 Contributing
 

@@ -24,17 +24,14 @@ import { createFloatingHUD } from "../ui/components/floatingHUD.js";
 import { createSettingsModal } from "../ui/settingsModal.js";
 import { createSettingsSheet } from "../ui/settingsModalSheet.js"; // PHASE 2: Settings as bottom sheet (SAFE ADDITIVE)
 import { createHelpSheet } from "../ui/helpModalSheet.js"; // PHASE 2: Help as bottom sheet (SAFE ADDITIVE)
-import { createAuthSheet } from "../ui/authModalSheet.js"; // PHASE 2: Auth as bottom sheet (SAFE ADDITIVE)
 import { createNetworkStatusBar } from "../ui/components/networkStatusBar.js";
 import { createLandingHero } from "../ui/components/landingHero.js";
-// import { createPassCard } from "../ui/passCardView.js"; // Temporarily disabled
+import { createPassCard } from "../ui/passCardView.js";
 import { createMobileNavBar } from "../ui/components/mobileNavBar.js";
-// import { createNASALiveCard } from "../ui/components/NASALiveCard.js"; // Temporarily disabled
-import { createAuthModal, createUserButton } from "../ui/components/authModal.js";
+import { createNASALiveCard } from "../ui/components/NASALiveCard.js";
 import { createHelpModal } from "../ui/components/helpModal.js"; // Help Modal
 import { createBottomControlBar } from "../ui/components/bottomControlBar.js"; // PHASE 1: Mobile bottom bar (SAFE ADDITIVE)
 import { schedulePassNotification, areNotificationsEnabled } from "../services/passNotification.js"; // Phase 5 Notifications
-import { onAuthChange, getUser, logout } from "../services/authService.js";
 import { showToast } from "../ui/components/toastManager.js"; // Phase 6 Feedback
 import { createIntro } from "../ui/intro.js"; // Phase X Landing Animation
 
@@ -386,12 +383,6 @@ export async function boot(store, rootEl) {
     settingsModal.open();
   });
 
-  // ========== AUTH MODAL/SHEET (PHASE 2: Sheet when feature enabled) ==========
-  const authModal = window.FEATURE_BOTTOM_SHEETS
-    ? createAuthSheet()
-    : createAuthModal();
-  rootEl.appendChild(authModal.el);
-
   // ========== HELP MODAL/SHEET (PHASE 2: Sheet when feature enabled) ==========
   const helpModal = window.FEATURE_BOTTOM_SHEETS
     ? createHelpSheet()
@@ -411,22 +402,6 @@ export async function boot(store, rootEl) {
 
   helpBtn.addEventListener("click", () => {
     helpModal.open();
-  });
-
-  // User button in topbar
-  const userButton = createUserButton();
-  actions.insertBefore(userButton.el, settingsBtn);
-
-  userButton.button.addEventListener("click", () => {
-    const user = getUser();
-    if (user) {
-      // Show profile menu or logout option
-      if (confirm(t('authLogout') + '?')) {
-        logout();
-      }
-    } else {
-      authModal.open('login');
-    }
   });
 
   // ========== LANGUAGE CHANGE LISTENER - UPDATE HEADER BUTTONS ==========
@@ -468,7 +443,6 @@ export async function boot(store, rootEl) {
 
   // ========== PASS CARD - TEMPORARILY DISABLED ==========
   // TODO: Redesign pass card from scratch
-  /*
   const passSection = buildEl("div", "pass-section", overlay);
   passSection.id = "pass-section";
   passSection.style.cssText = `
@@ -483,11 +457,8 @@ export async function boot(store, rootEl) {
 
   const passCard = createPassCard();
   passSection.appendChild(passCard.el);
-  */
 
-  // ========== NASA LIVE CARD - TEMPORARILY DISABLED ==========
-  // TODO: Re-enable when NASA stream is working properly
-  /*
+  // ========== NASA LIVE CARD ==========
   const nasaSection = buildEl("div", "nasa-section", overlay);
   nasaSection.id = "nasa-section";
   nasaSection.style.cssText = `
@@ -513,7 +484,6 @@ export async function boot(store, rootEl) {
     opacity: 0.7;
   `;
   nasaNote.textContent = t('nasaNote') || "⚠️ Stream may have interruptions based on ISS signal status.";
-  */
 
 
   // ---------- Local state ----------
@@ -565,16 +535,12 @@ export async function boot(store, rootEl) {
       error: false // Could track pass calc errors here
     }),
     onShowPass: () => {
-      // Pass card is temporarily disabled
-      console.log("[Hero] Pass card temporarily disabled");
-      /*
       const passSection = document.getElementById('pass-section');
       if (passSection && passSection.style.display !== 'none') {
         passSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
         passSection.classList.add('highlight');
         setTimeout(() => passSection.classList.remove('highlight'), 2000);
       }
-      */
     },
     onLiveTrack: () => {
       // Enable follow mode and focus on ISS
@@ -604,9 +570,8 @@ export async function boot(store, rootEl) {
       applyViewMode(newMode);
     },
     onLiveFeed: () => {
-      // NASA card is temporarily disabled
-      // nasaSection.scrollIntoView({ behavior: 'smooth' });
-      console.log('[BottomBar] NASA Live Feed temporarily disabled');
+      const nasaSection = document.getElementById('nasa-section');
+      if (nasaSection) nasaSection.scrollIntoView({ behavior: 'smooth' });
     },
     onSettings: () => {
       // Open settings modal
@@ -668,7 +633,6 @@ export async function boot(store, rootEl) {
   function renderPrediction() {
     // Pass card is temporarily disabled
     // TODO: Re-enable when pass card is redesigned
-    /*
     const p = localState.prediction;
 
     if (window.innerWidth > 768) {
@@ -696,7 +660,6 @@ export async function boot(store, rootEl) {
         countdownText: localState.predictionBusy ? t('passCalculating') : '--:--:--'
       });
     }
-    */
   }
 
   // ------- MapLibre GL map -------

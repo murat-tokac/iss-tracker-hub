@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { t } from "../i18n/i18n.js";
+import { getSunPosition } from "../utils/utils.js";
 
 let globe = null;
 let followEnabled = false;
@@ -89,10 +90,19 @@ export async function initGlobe(parentContainer) {
     const Globe = globeModule.default || globeModule;
     globe = Globe()(globeContainer)
       .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
+      .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
       .backgroundColor("#000005")
       .showAtmosphere(true)
       .atmosphereColor("#3a8bff")
       .atmosphereAltitude(0.2);
+
+    // Material tweaks
+    const material = globe.globeMaterial();
+    material.bumpScale = 10;
+    material.specular = new THREE.Color(0x333333);
+    material.shininess = 15;
+
+    // Reverted shader injection
 
     // Serbest kamera kontrolleri
     globe.controls().autoRotate = false;
@@ -213,6 +223,12 @@ export async function initGlobe(parentContainer) {
     globe.pointOfView({ lat: 20, lng: 0, altitude: 2.5 });
 
     setTimeout(() => {
+      // Remove default lights from the globe.gl scene so our custom sun light works
+      const scene = globe.scene();
+      if (scene && scene.children) {
+          scene.children = scene.children.filter(c => c.type !== 'DirectionalLight' && c.type !== 'AmbientLight');
+      }
+
       globe.customLayerData([issData, { type: "env" }])
         .customThreeObject(d => {
           if (d.type === "iss") {
@@ -418,9 +434,72 @@ export async function initGlobe(parentContainer) {
             outerGlow.position.copy(sunMesh.position);
             outerGlow.name = 'sunOuterGlow';
 
-            // Animate sun corona pulsation
+            // ☀️ IŞIKLANDIRMA
+            const amb = new THREE.AmbientLight(0xffffff, 0.1); // High contrast shadows
+            const sun = new THREE.DirectionalLight(isLightInit ? 0xfffaf0 : 0xffffff, 3.5); // Main sun
+            sun.name = 'sunLight';
+            amb.name = 'ambientLight';
+            
+            // Camera light gently illuminates the dark side from the user's perspective, revealing continents!
+            const camLight = new THREE.DirectionalLight(0xffffff, 0.4); 
+            camLight.name = 'camLight';
+
+            // 🏙️ NIGHT CITY LIGHTS SPHERE (Robust approach to avoid shader crashes)
+            // Radius 100.1 to clear bump map slightly, and polygonOffset to fix any remaining z-fighting
+            const nightGeo = new THREE.SphereGeometry(100.1, 75, 75); 
+            const nightMat = new THREE.ShaderMaterial({
+                uniforms: {
+                    nightMap: { value: new THREE.TextureLoader().load('https://unpkg.com/three-globe/example/img/earth-night.jpg') },
+                    sunDirection: { value: new THREE.Vector3(1, 0, 0) }
+                },
+                vertexShader: `
+                    varying vec2 vUv;
+                    varying vec3 vNormalWorld;
+                    void main() {
+                        vUv = uv;
+                        vNormalWorld = normalize(mat3(modelMatrix) * normal);
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform sampler2D nightMap;
+                    uniform vec3 sunDirection;
+                    varying vec2 vUv;
+                    varying vec3 vNormalWorld;
+                    void main() {
+                        vec4 nightColor = texture2D(nightMap, vUv);
+                        float intensity = dot(vNormalWorld, normalize(sunDirection));
+                        
+                        // alpha controls the blend. 1.0 on dark side, 0.0 on day side.
+                        float alpha = smoothstep(0.1, -0.1, intensity);
+                        
+                        // Extract brightness
+                        float brightness = dot(nightColor.rgb, vec3(0.299, 0.587, 0.114));
+                        
+                        // Smoothly extract cities (ignores dark oceans, keeps dim and bright cities)
+                        float cityIntensity = smoothstep(0.1, 0.4, brightness);
+                        
+                        // Give them a gorgeous, warm golden Apple-Maps-like glow and boost heavily!
+                        vec3 finalColor = vec3(1.0, 0.85, 0.5) * cityIntensity * 3.0;
+                        
+                        gl_FragColor = vec4(finalColor, alpha);
+                    }
+                `,
+                transparent: true,
+                blending: THREE.AdditiveBlending, // only adds city light to the globe
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -4, // pull mesh towards camera aggressively to prevent z-fighting with bump map
+                polygonOffsetUnits: -4
+            });
+            const nightSphere = new THREE.Mesh(nightGeo, nightMat);
+            nightSphere.name = 'nightSphere';
+
+            // Animate sun corona pulsation and update solar position
+            let lastSunUpdate = 0;
             const animateSun = () => {
-              const time = Date.now() * 0.001;
+              const now = Date.now();
+              const time = now * 0.001;
               if (innerCorona && innerCoronaMat) {
                 innerCoronaMat.opacity = 0.35 + Math.sin(time * 2) * 0.1;
               }
@@ -430,22 +509,41 @@ export async function initGlobe(parentContainer) {
               if (outerGlow && outerGlowMat) {
                 outerGlowMat.opacity = 0.06 + Math.sin(time + 2) * 0.03;
               }
-              // Slow rotation for sun surface
               if (sunMesh) {
                 sunMesh.rotation.y += 0.0003;
               }
+
+              // Update sun position every 10 seconds to create day/night terminator
+              if (now - lastSunUpdate > 10000 && globe) {
+                  lastSunUpdate = now;
+                  const sunPos = getSunPosition(new Date());
+                  
+                  const dir = globe.getCoords(sunPos.lat, sunPos.lng, 0);
+                  
+                  if (dir && dir.x !== undefined) {
+                      const v = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
+                      
+                      sun.position.copy(v).multiplyScalar(200);
+                      if (nightSphere) nightSphere.material.uniforms.sunDirection.value.copy(v);
+                      
+                      const meshPos = v.clone().multiplyScalar(1000);
+                      if (sunMesh) sunMesh.position.copy(meshPos);
+                      if (innerCorona) innerCorona.position.copy(meshPos);
+                      if (corona) corona.position.copy(meshPos);
+                      if (outerGlow) outerGlow.position.copy(meshPos);
+                  }
+              }
+
+              // Sync camera light to always shine from the user's perspective
+              if (globe && globe.camera()) {
+                  camLight.position.copy(globe.camera().position);
+              }
+
               requestAnimationFrame(animateSun);
             };
             animateSun();
 
-            // ☀️ IŞIKLANDIRMA
-            const amb = new THREE.AmbientLight(0xffffff, isLightInit ? 0.6 : 0.4);
-            const sun = new THREE.DirectionalLight(isLightInit ? 0xfffaf0 : 0xffffff, 1.6);
-            sun.position.set(150, 100, 150);
-            sun.name = 'sunLight';
-            amb.name = 'ambientLight';
-
-            group.add(stars, moon, moonGlow, sunMesh, innerCorona, corona, outerGlow, amb, sun);
+            group.add(stars, moon, moonGlow, sunMesh, innerCorona, corona, outerGlow, amb, sun, camLight, nightSphere);
             group.name = 'envGroup';
 
             // Store references for theme updates
@@ -983,22 +1081,22 @@ function createOrUpdateLegend() {
   bottom: 24px;
   right: 24px;
   background: rgba(0, 0, 0, 0.85);
-  backdrop - filter: blur(10px);
-  border - radius: 8px;
+  backdrop-filter: blur(10px);
+  border-radius: 8px;
   padding: 8px 12px;
-  z - index: 90;
-  font - family: 'Inter', system - ui, sans - serif;
-  font - size: 10px;
+  z-index: 90;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 10px;
   color: white;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  box - shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-  pointer - events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
   `;
 
     legend.innerHTML = `
-    < div style = "font-weight: 600; margin-bottom: 8px; opacity: 0.7; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;" >
+    <div style="font-weight: 600; margin-bottom: 8px; opacity: 0.7; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">
         🛰️ ${t('trajectoryLegend')}
-      </div >
+      </div>
       <div style="display: flex; align-items: center; margin-bottom: 6px;">
         <div style="width: 24px; height: 3px; background: ${TRAJECTORY_COLORS.past}; border-radius: 2px; margin-right: 10px;"></div>
         <span>${t('trajectoryPast')}</span>

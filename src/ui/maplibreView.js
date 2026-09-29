@@ -19,19 +19,10 @@ export function createMapLibreView(container, options = {}) {
     console.log('[MapLibre] Container:', container);
     console.log('[MapLibre] Options:', { center, zoom });
 
-    // MapTiler styles - theme aware
-    const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
-    console.log('[MapLibre] API Key:', MAPTILER_API_KEY ? 'Loaded ✓' : 'MISSING!');
-
-    if (!MAPTILER_API_KEY) {
-        console.error('[MapLibre] ❌ VITE_MAPTILER_API_KEY is not defined in .env!');
-        return null;
-    }
-
-    // Theme-aware style selection
+    // Free CartoDB styles - theme aware
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const darkStyle = `https://api.maptiler.com/maps/darkmatter/style.json?key=${MAPTILER_API_KEY}`;
-    const lightStyle = `https://api.maptiler.com/maps/positron/style.json?key=${MAPTILER_API_KEY}`;
+    const darkStyle = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+    const lightStyle = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
     const styleUrl = isLight ? lightStyle : darkStyle;
     console.log('[MapLibre] Style:', isLight ? 'Light (Positron)' : 'Dark (Darkmatter)');
 
@@ -297,7 +288,7 @@ export function createMapLibreView(container, options = {}) {
         showCompass: true,
         showZoom: true,
         visualizePitch: false
-    }), 'top-right');
+    }), 'top-left');
 
     // --- MARKERS ---
 

@@ -1,9 +1,5 @@
 // src/services/userPreferences.js
-// Firestore service for storing user preferences
-
-import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../config/firebase.js';
-import { getUser, onAuthChange } from './authService.js';
+// Local storage service for storing user preferences (Firebase removed)
 
 // Default preferences
 const DEFAULT_PREFERENCES = {
@@ -24,75 +20,26 @@ const DEFAULT_PREFERENCES = {
 };
 
 let cachedPreferences = null;
-let unsubscribe = null;
 const listeners = [];
-
-// Initialize preferences listener when user logs in
-onAuthChange((user) => {
-    if (user) {
-        subscribeToPreferences(user.uid);
-    } else {
-        if (unsubscribe) {
-            unsubscribe();
-            unsubscribe = null;
-        }
-        cachedPreferences = null;
-        notifyListeners(null);
-    }
-});
-
-// Subscribe to real-time preference updates
-function subscribeToPreferences(userId) {
-    if (!db) {
-        console.warn('[UserPrefs] Firestore not available');
-        return;
-    }
-
-    const docRef = doc(db, 'users', userId, 'settings', 'preferences');
-
-    unsubscribe = onSnapshot(docRef, (docSnap) => {
-        if (docSnap.exists()) {
-            cachedPreferences = { ...DEFAULT_PREFERENCES, ...docSnap.data() };
-        } else {
-            // Create default preferences for new user
-            cachedPreferences = { ...DEFAULT_PREFERENCES };
-            savePreferences(cachedPreferences);
-        }
-        notifyListeners(cachedPreferences);
-        console.log('[UserPrefs] Preferences loaded:', cachedPreferences);
-    }, (error) => {
-        console.error('[UserPrefs] Snapshot error:', error);
-    });
-}
 
 // Get current preferences
 function getPreferences() {
-    return cachedPreferences || { ...DEFAULT_PREFERENCES };
+    if (!cachedPreferences) {
+        cachedPreferences = loadLocalPreferences();
+    }
+    return cachedPreferences;
 }
 
 // Save all preferences
 async function savePreferences(prefs) {
-    const user = getUser();
-    if (!user || !db) {
-        // Save to localStorage as fallback
-        try {
-            localStorage.setItem('isshub:preferences', JSON.stringify(prefs));
-        } catch (e) { }
-        return { success: true, local: true };
-    }
-
     try {
-        const docRef = doc(db, 'users', user.uid, 'settings', 'preferences');
-        await setDoc(docRef, {
-            ...prefs,
-            updatedAt: new Date().toISOString()
-        }, { merge: true });
-
+        localStorage.setItem('isshub:preferences', JSON.stringify(prefs));
         cachedPreferences = prefs;
-        return { success: true };
-    } catch (error) {
-        console.error('[UserPrefs] Save failed:', error);
-        return { success: false, error: error.message };
+        notifyListeners(prefs);
+        return { success: true, local: true };
+    } catch (e) {
+        console.error('[UserPrefs] Save failed:', e);
+        return { success: false, error: e.message };
     }
 }
 
@@ -105,31 +52,15 @@ async function updatePreference(key, value) {
 
 // Update nested preference (e.g., location.lat)
 async function updateNestedPreference(path, value) {
-    const user = getUser();
-    if (!user || !db) {
-        // Fallback to local
-        const prefs = getPreferences();
-        const keys = path.split('.');
-        let obj = prefs;
-        for (let i = 0; i < keys.length - 1; i++) {
-            if (!obj[keys[i]]) obj[keys[i]] = {};
-            obj = obj[keys[i]];
-        }
-        obj[keys[keys.length - 1]] = value;
-        return savePreferences(prefs);
+    const prefs = getPreferences();
+    const keys = path.split('.');
+    let obj = prefs;
+    for (let i = 0; i < keys.length - 1; i++) {
+        if (!obj[keys[i]]) obj[keys[i]] = {};
+        obj = obj[keys[i]];
     }
-
-    try {
-        const docRef = doc(db, 'users', user.uid, 'settings', 'preferences');
-        await updateDoc(docRef, {
-            [path]: value,
-            updatedAt: new Date().toISOString()
-        });
-        return { success: true };
-    } catch (error) {
-        console.error('[UserPrefs] Update failed:', error);
-        return { success: false, error: error.message };
-    }
+    obj[keys[keys.length - 1]] = value;
+    return savePreferences(prefs);
 }
 
 // Set user location
@@ -161,9 +92,7 @@ async function setPassNotifications(enabled) {
 function onPreferencesChange(callback) {
     listeners.push(callback);
     // Immediately call with current state
-    if (cachedPreferences) {
-        callback(cachedPreferences);
-    }
+    callback(getPreferences());
 
     return () => {
         const index = listeners.indexOf(callback);
@@ -181,7 +110,7 @@ function notifyListeners(prefs) {
     });
 }
 
-// Load preferences from localStorage (for offline/unauthenticated users)
+// Load preferences from localStorage
 function loadLocalPreferences() {
     try {
         const saved = localStorage.getItem('isshub:preferences');
@@ -191,6 +120,9 @@ function loadLocalPreferences() {
     } catch (e) { }
     return { ...DEFAULT_PREFERENCES };
 }
+
+// Initialize cache
+cachedPreferences = loadLocalPreferences();
 
 // Export
 export {

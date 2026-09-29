@@ -80,19 +80,19 @@ export function createNASALiveCard() {
   startOverlay.appendChild(startBtn);
   vidWrap.appendChild(startOverlay);
 
-  // Stream Sources - Official YouTube Embeds (More reliable than IBM/Ustream)
+  // Stream Sources - Using dynamic YouTube channel streams (automatically finds the active live broadcast)
   const streams = [
     {
       id: 'hd',
       labelKey: 'streamCam1', // HD View
-      // NASA Live: Earth From Space (Official Stream)
-      embedUrl: 'https://www.youtube.com/embed/xRPjKQtRXR8?autoplay=1&mute=1'
+      // Sen 4K ISS Live Stream (Ultra HD views from their own ISS cameras, 24/7)
+      embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCk6MhZq41H1c24vO-g_745Q&autoplay=1&mute=1'
     },
     {
       id: 'std',
-      labelKey: 'streamTv', // NASA TV
-      // NASA Live: Official Stream of NASA TV's Public Channel
-      embedUrl: 'https://www.youtube.com/embed/21X5lGlDOfg?autoplay=1&mute=1'
+      labelKey: 'streamTv', // NASA TV / Alternative
+      // Space Videos 24/7 ISS Stream (Very reliable NASA feed mirror)
+      embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCakgsb0w7QB0VHvtCGXtdIQ&autoplay=1&mute=1'
     },
     {
       id: 'media',
