@@ -1,6 +1,6 @@
 # 🛰️ ISS Tracker HUB
 
-[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://murtibad.github.io/iss-tracker-hub/)
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://murat-tokac.github.io/iss-tracker-hub/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.3.0-orange)](package.json)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -9,7 +9,7 @@ Real-time International Space Station tracking with immersive 3D visualization a
 
 ![ISS Tracker Hub](https://img.shields.io/badge/ISS-Tracker%20Hub-00d4ff?style=for-the-badge&logo=nasa&logoColor=white)
 
-## 🆕 What's New in v1.3.0 "Stellar" (December 27, 2024)
+## 🆕 What's New in v1.3.0 "Stellar" (December 27, 2025)
 
 ### 🌍 Major 3D Visualization Overhaul
 - **Trajectory Accuracy** - Fixed "flying lines" issue by reducing trajectory altitude from 0.15 to 0.005 (ground track visualization)
@@ -95,7 +95,7 @@ Real-time International Space Station tracking with immersive 3D visualization a
 
 ```bash
 # Clone the repository
-git clone https://github.com/murtibad/iss-tracker-hub.git
+git clone https://github.com/murat-tokac/iss-tracker-hub.git
 cd iss-tracker-hub
 
 # Install dependencies
@@ -116,7 +116,7 @@ npm run preview
 
 ## 🌐 Live Demo
 
-**[View on GitHub Pages →](https://murtibad.github.io/iss-tracker-hub/)**
+**[View on GitHub Pages →](https://murat-tokac.github.io/iss-tracker-hub/)**
 
 ## 📡 Data Sources
 
@@ -261,5 +261,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 <p align="center">
   <strong>Made with ❤️ for space enthusiasts</strong><br>
-  <sub>Version 1.0.0 | December 2025</sub>
+  <sub>Version 1.3.0 | December 2025</sub>
 </p>
