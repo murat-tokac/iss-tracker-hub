@@ -1,22 +1,31 @@
 import "@fontsource-variable/instrument-sans";
 import "./style.css";
-import { applyTranslations, formatNumber, getLanguage, initLanguage, setLanguage, t } from "./i18n.js";
-import { createOrbit, findVisiblePasses, sunPosition } from "./orbit.js";
+import { downloadCalendarEvent } from "./calendar.js";
+import { createClock, REVOLUTION_MS } from "./clock.js";
+import { applyTranslations, compassNames, formatNumber, getLanguage, initLanguage, setLanguage, t } from "./i18n.js";
+import { findNextPlace } from "./next-place.js";
+import { createOrbit, findVisiblePasses, passTrack, sunPosition } from "./orbit.js";
 import {
   browserTimeZone,
+  describeCountdown,
   describeNextPass,
   describePassRow,
+  formatTime,
   loadSavedCity,
+  passDay,
+  passTime,
   saveCity,
   searchCities,
 } from "./passes.js";
 import { describePlace } from "./place.js";
 import { createScene } from "./scene.js";
+import { createSkyView } from "./sky-view.js";
 import { loadTle } from "./tle.js";
 
 const PASS_DAYS = 5;
-const MORE_PASSES = 4;
+const MAX_PASSES = 5;
 const TICK_MS = 1000;
+const FAST_TICK_MS = 100; // the distance counter should visibly run
 const GEOLOCATION_TIMEOUT_MS = 15_000;
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +34,11 @@ const els = {
   readout: $("readout"),
   place: $("place"),
   motion: $("motion"),
+  travelled: $("travelled"),
+  nextPlace: $("next-place"),
+  buttons: $("buttons"),
+  replayButton: $("replay"),
+  replayBar: $("replay-bar"),
   tleError: $("tle-error"),
   retryButton: $("retry-button"),
   openButton: $("open-passes"),
@@ -43,16 +57,25 @@ const els = {
   passDetails: $("pass-details"),
   noPass: $("no-pass"),
   nextPass: $("next-pass"),
+  nextDay: $("next-day"),
+  nextTime: $("next-time"),
+  countdown: $("countdown"),
+  sky: $("sky"),
+  calendarButton: $("calendar-button"),
   morePasses: $("more-passes"),
 };
 
+const clock = createClock();
+let arrivedAt = null; // when the position first appeared
 let orbit = null;
 let scene = null; // set only once the scene is ready, so UI code can call it freely
 let sceneStarted = false;
 let observer = null;
 let latestRequest = 0; // a slow answer is ignored once a newer search or location request started
 let statusKey = null;
-const result = { city: null, passes: [], computedAt: null };
+const result = { city: null, passes: [], track: null, selected: 0, computedAt: null };
+let upcoming = null; // the next country or sea on the way
+let home = null; // the saved city and its next pass, shown on the main button
 
 function setText(el, text) {
   if (el.textContent !== text) el.textContent = text;
@@ -62,11 +85,17 @@ function renderReadout() {
   if (!orbit) {
     setText(els.place, t("loading"));
     setText(els.motion, "");
+    setText(els.travelled, "");
     return;
   }
-  const sample = orbit.at(new Date());
+  const now = clock.now();
+  const sample = orbit.at(now);
   const place = describePlace(sample.lat, sample.lon)[getLanguage()];
   setText(els.place, t("overPlace", { place }));
+  if (clock.replaying) {
+    setText(els.motion, t("replayMotion", { time: formatTime(now, browserTimeZone()) }));
+    return;
+  }
   setText(
     els.motion,
     t("motion", {
@@ -76,15 +105,93 @@ function renderReadout() {
   );
 }
 
+// "6 dakika", or seconds during the last minute.
+function shortWait(ms) {
+  const seconds = Math.max(1, Math.round(ms / 1000));
+  if (seconds < 60) return t("seconds", { n: seconds });
+  return t("minutesLeft", { n: Math.round(seconds / 60) });
+}
+
+function renderNextPlace() {
+  if (!orbit || clock.replaying) {
+    setText(els.nextPlace, "");
+    return;
+  }
+  const now = new Date();
+  if (!upcoming || now >= upcoming.at) upcoming = findNextPlace(orbit, now);
+  setText(
+    els.nextPlace,
+    upcoming
+      ? t("nextPlace", { place: upcoming.place[getLanguage()], time: shortWait(upcoming.at - now) })
+      : "",
+  );
+}
+
+function updateHome(city) {
+  home = city && { name: city.name.split(",")[0], city, pass: findNextPass(city) };
+  renderOpenButton();
+}
+
+function findNextPass({ lat, lon }) {
+  return findVisiblePasses(orbit, { lat, lon }, { days: PASS_DAYS })[0] ?? null;
+}
+
+// Once a city is known, the button itself gives the answer.
+function renderOpenButton() {
+  const now = new Date();
+  if (home?.pass && now > home.pass.end.time) home.pass = findNextPass(home.city);
+  setText(
+    els.openButton,
+    home?.pass
+      ? t("cityCountdown", { city: home.name, countdown: describeCountdown(home.pass, now) })
+      : t("openPasses"),
+  );
+}
+
+// Whole kilometres since the visitor arrived, or since the replay began.
+function renderCounter() {
+  if (!orbit) return;
+  const { replaying } = clock;
+  const now = clock.now();
+  const { speedKmh } = orbit.at(now);
+  const hours = replaying
+    ? (clock.progress() * REVOLUTION_MS) / 3_600_000
+    : (performance.now() - arrivedAt) / 3_600_000;
+  const km = formatNumber(Math.floor(speedKmh * hours));
+  setText(els.travelled, t(replaying ? "replayTravelled" : "travelled", { km }));
+
+  if (els.replayBar.hidden === replaying) renderReplayState();
+  if (replaying) {
+    els.replayBar.firstElementChild.style.transform = `scaleX(${clock.progress()})`;
+    renderReadout();
+  }
+}
+
+function renderReplayState() {
+  els.replayBar.hidden = !clock.replaying;
+  els.replayButton.textContent = t(clock.replaying ? "replayStop" : "replay");
+  renderReadout();
+  renderNextPlace();
+}
+
+function toggleReplay() {
+  if (clock.replaying) clock.stop();
+  else clock.replay();
+  scene?.follow();
+  renderReplayState();
+}
+
+function renderCountdown() {
+  if (!els.dialog.open || !result.city || result.passes.length === 0) return;
+  const now = new Date();
+  // Once a pass is over, the next one takes its place.
+  if (now > result.passes[0].end.time) showCity(result.city, false);
+  else setText(els.countdown, describeCountdown(result.passes[result.selected], now));
+}
+
 function setStatus(key) {
   statusKey = key;
   els.status.textContent = key ? t(key) : "";
-}
-
-function listItem(text) {
-  const item = document.createElement("li");
-  item.textContent = text;
-  return item;
 }
 
 function renderResult() {
@@ -98,11 +205,52 @@ function renderResult() {
   els.noPass.hidden = found;
   if (!found) return;
 
-  els.nextPass.textContent = describeNextPass(passes[0], city.timeZone, computedAt);
-  const more = passes.slice(1, 1 + MORE_PASSES);
-  els.morePasses.replaceChildren(
-    ...more.map((pass) => listItem(describePassRow(pass, city.timeZone, computedAt))),
-  );
+  const pass = passes[result.selected];
+  els.nextDay.textContent = passDay(pass, city.timeZone, computedAt);
+  els.nextTime.textContent = passTime(pass, city.timeZone);
+  els.nextPass.textContent = describeNextPass(pass);
+  els.sky.replaceChildren(createSkyView(result.track, compassNames()));
+  renderCountdown();
+  els.morePasses.replaceChildren(...passes.slice(0, MAX_PASSES).map(passRow));
+}
+
+function passRow(pass, index) {
+  const { city, computedAt, selected } = result;
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = describePassRow(pass, city.timeZone, computedAt);
+  button.setAttribute("aria-pressed", String(index === selected));
+  button.addEventListener("click", () => {
+    selectPass(index);
+    els.morePasses.children[index].firstElementChild.focus({ preventScroll: true });
+  });
+  item.append(button);
+  return item;
+}
+
+// Shows one of the listed passes in the panel and in the sky above the city.
+function selectPass(index) {
+  const { city, passes } = result;
+  result.selected = index;
+  result.track = passes.length > 0 ? passTrack(orbit, city, passes[index]) : null;
+  renderResult();
+  scene?.showPass(city, result.track, cityLabel(city));
+}
+
+function cityLabel(city) {
+  return city.name?.split(",")[0] ?? t("yourLocation");
+}
+
+function addToCalendar() {
+  const { city, passes, selected } = result;
+  const pass = passes[selected];
+  downloadCalendarEvent({
+    start: pass.start.time,
+    end: pass.end.time,
+    title: t("calendarTitle", { city: cityLabel(city) }),
+    details: describeNextPass(pass),
+  });
 }
 
 function renderLanguage() {
@@ -110,7 +258,8 @@ function renderLanguage() {
   for (const button of els.langButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === getLanguage()));
   }
-  renderReadout();
+  renderReplayState();
+  renderOpenButton();
   setStatus(statusKey);
   renderResult();
 }
@@ -134,8 +283,9 @@ function showCity(city, persist) {
     from: computedAt,
     days: PASS_DAYS,
   });
-  renderResult();
-  els.resultCity.focus();
+  selectPass(0);
+  if (persist) updateHome(city);
+  els.resultCity.focus({ preventScroll: true });
 }
 
 function showChoices(cities) {
@@ -216,6 +366,7 @@ async function onLocate() {
 }
 
 function openDialog() {
+  if (clock.replaying) toggleReplay();
   els.cityInput.value = "";
   setStatus(null);
   els.choices.replaceChildren();
@@ -227,7 +378,7 @@ function openDialog() {
 
 async function startScene() {
   sceneStarted = true;
-  const created = createScene(els.scene, { orbit, sunPosition });
+  const created = createScene(els.scene, { orbit, sunPosition, clock });
   try {
     await created.ready;
     scene = created;
@@ -237,6 +388,7 @@ async function startScene() {
     return;
   }
   if (observer) scene.setObserver(observer);
+  if (els.dialog.open && result.city) scene.showPass(result.city, result.track, cityLabel(result.city));
 }
 
 async function start() {
@@ -255,7 +407,10 @@ async function start() {
   }
   els.readout.hidden = false;
   els.tleError.hidden = true;
-  els.openButton.hidden = false;
+  els.buttons.hidden = false;
+  arrivedAt ??= performance.now();
+  updateHome(loadSavedCity());
+  renderNextPlace();
   renderReadout();
   if (!sceneStarted) startScene();
 }
@@ -269,12 +424,15 @@ function wireEvents() {
   }
   els.retryButton.addEventListener("click", start);
   els.openButton.addEventListener("click", openDialog);
+  els.replayButton.addEventListener("click", toggleReplay);
   els.closeButton.addEventListener("click", () => els.dialog.close());
+  els.dialog.addEventListener("close", () => scene?.hidePass());
   // The sheet fills the whole dialog, so a click on the dialog itself is a click on the backdrop.
   // Listening to the press, not the click, lets a text selection end outside the sheet.
   els.dialog.addEventListener("pointerdown", (event) => {
     if (event.target === els.dialog) els.dialog.close();
   });
+  els.calendarButton.addEventListener("click", addToCalendar);
   els.form.addEventListener("submit", onSearch);
   els.locateButton.addEventListener("click", onLocate);
 }
@@ -284,5 +442,11 @@ const savedCity = loadSavedCity();
 if (savedCity) observer = { lat: savedCity.lat, lon: savedCity.lon };
 renderLanguage();
 wireEvents();
-setInterval(renderReadout, TICK_MS);
+setInterval(() => {
+  renderReadout();
+  renderNextPlace();
+  renderOpenButton();
+  renderCountdown();
+}, TICK_MS);
+setInterval(renderCounter, FAST_TICK_MS);
 start();

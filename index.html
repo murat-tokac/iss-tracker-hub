@@ -51,6 +51,8 @@
     <div id="readout" aria-live="off">
       <p id="place" class="place"></p>
       <p id="motion" class="motion"></p>
+      <p id="travelled" class="travelled"></p>
+      <p id="next-place" class="next-place"></p>
     </div>
 
     <div id="tle-error" class="problem" role="alert" hidden>
@@ -58,7 +60,11 @@
       <button type="button" id="retry-button" class="text-button" data-i18n="retry"></button>
     </div>
 
-    <button type="button" id="open-passes" class="primary" data-i18n="openPasses" hidden></button>
+    <div id="buttons" class="buttons" hidden>
+      <button type="button" id="open-passes" class="primary"></button>
+      <button type="button" id="replay" class="secondary"></button>
+    </div>
+    <div id="replay-bar" class="replay-bar" aria-hidden="true" hidden><span></span></div>
 
     <p id="stale-note" class="note" data-i18n="staleNote" hidden></p>
     <p id="webgl-note" class="note" data-i18n="noWebgl" hidden></p>
@@ -73,7 +79,10 @@
       </header>
 
       <form id="city-form" role="search">
-        <label for="city-input" data-i18n="cityLabel"></label>
+        <div class="field-head">
+          <label for="city-input" data-i18n="cityLabel"></label>
+          <button type="button" id="locate-button" class="text-button" data-i18n="useLocation"></button>
+        </div>
         <div class="field">
           <input id="city-input" name="city" type="search" required minlength="2" maxlength="80"
             autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" />
@@ -81,15 +90,17 @@
         </div>
       </form>
 
-      <button type="button" id="locate-button" class="text-button" data-i18n="useLocation"></button>
-
       <p id="status" class="status" role="status"></p>
       <ul id="choices" class="choices"></ul>
 
       <section id="result" aria-labelledby="result-city" hidden>
         <h3 id="result-city" class="result-city" tabindex="-1"></h3>
         <div id="pass-details">
+          <p class="next-when"><span id="next-day"></span> <strong id="next-time"></strong></p>
+          <p id="countdown" class="countdown"></p>
+          <div id="sky"></div>
           <p id="next-pass" class="next-pass"></p>
+          <button type="button" id="calendar-button" class="text-button" data-i18n="addToCalendar"></button>
           <ul id="more-passes" class="more"></ul>
           <p class="note" data-i18n="lookNote"></p>
         </div>
@@ -98,6 +109,7 @@
           <p class="note" data-i18n="noPassHint"></p>
         </div>
       </section>
+      <p class="note credit" data-i18n="credit"></p>
     </div>
   </dialog>
 

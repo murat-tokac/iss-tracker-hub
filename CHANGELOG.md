@@ -5,6 +5,25 @@ All notable changes to ISS Tracker Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-24
+
+### Added
+- Real clouds, updated every three hours, with shadows and sunset colours.
+- "Watch its last orbit": the last 92 minutes in 45 seconds, ending at the live position.
+- A live counter of the distance flown since the visitor arrived.
+- Choosing a city flies the camera there and draws the next pass above it, with a countdown and a drawing of where to look in the sky.
+
+- The next country or sea on the way, and the countdown to the saved city's next pass on the main button.
+- Every listed pass can be picked and drawn in the sky, or added to a calendar with a reminder.
+- Drawing resolution drops on slow devices, and fast screens no longer render more frames than needed.
+
+### Fixed
+- Predicted orbits dated days ahead are refused. One backup source serves them, which moved pass times by minutes whenever CelesTrak was unavailable. wheretheiss.at is now the first backup.
+
+### Changed
+- The camera now flies close behind the station, facing the sunlit edge of the Earth. Zooming out still shows the whole globe.
+- Night side: natural colours and city lights only, without the blue tint of the source photo.
+
 ## [2.0.0] - 2026-12-24
 
 ### Changed

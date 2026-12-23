@@ -93,6 +93,17 @@ function lookFrom(place, position, date) {
   return { time: date, azimuth: look.azimuth * DEG, elevation: look.elevation * DEG };
 }
 
+// Where the station is during a pass: over the ground (lat, lon, altKm) and in the
+// observer's sky (azimuth, elevation), at evenly spaced moments.
+export function passTrack(orbit, place, pass, samples = 40) {
+  const start = pass.start.time.getTime();
+  const span = pass.end.time.getTime() - start;
+  return Array.from({ length: samples + 1 }, (_, index) => {
+    const date = new Date(start + (span * index) / samples);
+    return { ...orbit.at(date), ...lookFrom(place, orbit.positionEci(date), date) };
+  });
+}
+
 // Only the part of each pass that can really be seen: high enough, dark sky, sunlit station.
 export function findVisiblePasses(orbit, place, { from = new Date(), days = 5 } = {}) {
   const passes = [];
