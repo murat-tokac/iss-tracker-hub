@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createOrbit, findVisiblePasses, sunElevation, sunPosition } from "../src/orbit.js";
-import { parseTle } from "../src/tle.js";
+import { parseTle, tleEpoch } from "../src/tle.js";
 
 const TLE = `ISS (ZARYA)
 1 25544U 98067A   26357.51045748  .00004187  00000+0  81399-4 0  9990
@@ -61,4 +61,9 @@ test("the Sun is over the right latitude at solstice and equinox", () => {
 
 test("bad orbit data is rejected", () => {
   assert.throws(() => parseTle("No GP data found"));
+  assert.throws(() => parseTle(TLE.slice(0, 100)));
+});
+
+test("the age of orbit data is read from the data itself", () => {
+  assert.equal(new Date(tleEpoch(parseTle(TLE))).toISOString().slice(0, 16), "2026-12-23T12:15");
 });

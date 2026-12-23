@@ -5,6 +5,18 @@ All notable changes to ISS Tracker Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-24
+
+### Changed
+- Rebuilt from scratch as a single full-screen three.js Earth scene with real day and night, live ISS motion computed per frame in the browser with SGP4 (`satellite.js`) from CelesTrak TLE data, a sentence stating what the station is flying over, and visible pass times for a chosen city.
+- GitHub Pages workflow now runs `npm test` and `npm run build` on Node 22.
+
+### Fixed
+- Visible pass predictions now require at least 10 degrees elevation, a sunlit station, and a dark sky (Sun at or below -6 degrees); v1 marked passes as visible without checking darkness or sunlight.
+
+### Added
+- Automated tests (`node --test`) checking visible passes against Heavens-Above reference data, Sun position, orbital bounds, and TLE validation.
+
 ## [1.0.0] - 2025-12-25
 
 ### 🎉 Initial Production Release
