@@ -1,50 +1,106 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-  <!-- Primary Meta Tags -->
-  <title>ISS Tracker HUB - Real-time International Space Station Tracking</title>
-  <meta name="title" content="ISS Tracker HUB - Real-time ISS Tracking" />
+  <title>ISS Tracker: where is the space station right now?</title>
   <meta name="description"
-    content="Real-time International Space Station (ISS) tracker. Features interactive 3D globe visualization, accurate pass predictions for your location, and live HD earth views from space." />
-  <meta name="keywords"
-    content="ISS Tracker, Space Station, Real-time Tracking, 3D Globe, Pass Predictions, NASA TV, Live HD Views, Astronomy, Space Travel" />
+    content="Where is the International Space Station right now? Follow it live on a 3D Earth with real day and night, and find out when it passes over your city." />
   <meta name="author" content="murat-tokac" />
 
-  <!-- Theme Color -->
-  <meta name="theme-color" content="#00d4ff" />
-  <meta name="msapplication-TileColor" content="#0B0C15" />
+  <meta name="theme-color" content="#05070d" />
+  <meta name="color-scheme" content="dark" />
 
-  <!-- PWA Manifest -->
-  <link rel="manifest" href="manifest.json" />
-
-  <!-- Icons -->
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png" />
-  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
 
-  <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://iss-tracker-hub.vercel.app/" />
-  <meta property="og:title" content="ISS Tracker HUB - Real-time ISS Tracking" />
+  <meta property="og:site_name" content="ISS Tracker" />
+  <meta property="og:url" content="https://murat-tokac.github.io/iss-tracker-hub/" />
+  <meta property="og:title" content="ISS Tracker: where is the space station right now?" />
   <meta property="og:description"
-    content="Real-time International Space Station (ISS) tracker. Features interactive 3D globe visualization, accurate pass predictions for your location, and live HD earth views from space." />
-  <meta property="og:image" content="icons/icon-512.png" />
+    content="Follow the International Space Station live on a 3D Earth with real day and night." />
+  <meta property="og:image" content="https://murat-tokac.github.io/iss-tracker-hub/preview.jpg" />
 
-  <!-- Twitter -->
-  <meta property="twitter:card" content="summary_large_image" />
-  <meta property="twitter:url" content="https://iss-tracker-hub.vercel.app/" />
-  <meta property="twitter:title" content="ISS Tracker HUB - Real-time ISS Tracking" />
-  <meta property="twitter:description"
-    content="Track the International Space Station in real-time with 3D visualization and personalized pass predictions." />
-  <meta property="twitter:image" content="icons/icon-512.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ISS Tracker: where is the space station right now?" />
+  <meta name="twitter:description"
+    content="Follow the International Space Station live on a 3D Earth with real day and night." />
+  <meta name="twitter:image" content="https://murat-tokac.github.io/iss-tracker-hub/preview.jpg" />
 </head>
 
 <body>
-  <div id="app"></div>
+  <div id="scene" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <h1 class="brand">ISS Tracker</h1>
+    <div class="actions">
+      <div class="lang" role="group" data-i18n-attr="aria-label:languageGroup">
+        <button type="button" data-lang="tr" lang="tr" aria-label="Türkçe">TR</button>
+        <span aria-hidden="true">|</span>
+        <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+      </div>
+      <a class="link" href="https://github.com/murat-tokac/iss-tracker-hub" target="_blank"
+        rel="noopener noreferrer">GitHub</a>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="readout" aria-live="off">
+      <p id="place" class="place"></p>
+      <p id="motion" class="motion"></p>
+    </div>
+
+    <div id="tle-error" class="problem" role="alert" hidden>
+      <p data-i18n="tleError"></p>
+      <button type="button" id="retry-button" class="text-button" data-i18n="retry"></button>
+    </div>
+
+    <button type="button" id="open-passes" class="primary" data-i18n="openPasses" hidden></button>
+
+    <p id="stale-note" class="note" data-i18n="staleNote" hidden></p>
+    <p id="webgl-note" class="note" data-i18n="noWebgl" hidden></p>
+    <noscript><p class="note">JavaScript is required to show the live ISS position.</p></noscript>
+  </main>
+
+  <dialog id="passes-dialog" class="sheet-dialog" aria-labelledby="passes-title">
+    <div class="sheet">
+      <header class="sheet-head">
+        <h2 id="passes-title" data-i18n="openPasses"></h2>
+        <button type="button" id="close-dialog" class="text-button" data-i18n="close"></button>
+      </header>
+
+      <form id="city-form" role="search">
+        <label for="city-input" data-i18n="cityLabel"></label>
+        <div class="field">
+          <input id="city-input" name="city" type="search" required minlength="2" maxlength="80"
+            autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" />
+          <button type="submit" id="search-button" class="text-button" data-i18n="search"></button>
+        </div>
+      </form>
+
+      <button type="button" id="locate-button" class="text-button" data-i18n="useLocation"></button>
+
+      <p id="status" class="status" role="status"></p>
+      <ul id="choices" class="choices"></ul>
+
+      <section id="result" aria-labelledby="result-city" hidden>
+        <h3 id="result-city" class="result-city"></h3>
+        <div id="pass-details">
+          <p id="next-pass" class="next-pass"></p>
+          <ul id="more-passes" class="more"></ul>
+          <p class="note" data-i18n="lookNote"></p>
+        </div>
+        <div id="no-pass">
+          <p class="next-pass" data-i18n="noPass"></p>
+          <p class="note" data-i18n="noPassHint"></p>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 

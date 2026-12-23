@@ -26,11 +26,11 @@ npm test
 
 - `src/orbit.js` - SGP4 propagation, sun position, and visible pass calculation
 - `src/tle.js` - TLE fetching, parsing, and `localStorage` caching
-- `src/place.js`
-- `src/scene.js` and `src/scene/`
-- `src/passes.js`
-- `src/i18n.js`
-- `src/main.js`
+- `src/place.js` - name of the country or sea below a point
+- `src/scene.js` and `src/scene/` - the 3D view: Earth, atmosphere, station, orbit line, camera
+- `src/passes.js` - city search and the wording of pass times
+- `src/i18n.js` - Turkish and English texts
+- `src/main.js` - connects the page to the modules above
 
 ## Credits
 
@@ -40,6 +40,6 @@ npm test
 - Natural Earth via world-atlas
 - Open-Meteo geocoding
 - Earth textures from the three-globe package
-- ISS model: TODO-MODEL-SOURCE
+- ISS model by NASA, compressed from 44 MB to 3 MB
 
 It began as a first-year homework about fetching data from an API.

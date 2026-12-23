@@ -1,0 +1,430 @@
+:root {
+  --bg: #05070d;
+  --sheet: #0c111b;
+  --text: #f6f1e7;
+  --muted: #cdc6b8;
+  --accent: #ffbf69; /* warm city lights seen from orbit */
+  --on-accent: #1b1204;
+  --line: rgb(246 241 231 / 0.2);
+  --field-line: #8a93a3;
+  --shade: 5 7 13;
+  --gap-x: clamp(1.25rem, 3vw, 3rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Instrument Sans Variable", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+}
+
+#scene canvas {
+  display: block;
+}
+
+/* Top bar */
+
+.topbar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(var(--gap-x), env(safe-area-inset-right)) 2.5rem
+    max(var(--gap-x), env(safe-area-inset-left));
+  background: linear-gradient(to bottom, rgb(var(--shade) / 0.6), rgb(var(--shade) / 0));
+  pointer-events: none;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+
+.topbar > *,
+.topbar a,
+.topbar button {
+  pointer-events: auto;
+}
+
+.brand {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lang {
+  display: flex;
+  align-items: center;
+}
+
+.lang button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.lang button[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+  text-decoration-thickness: 2px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* The sentence */
+
+.stage {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 1;
+  padding: 8rem max(var(--gap-x), env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom))
+    max(var(--gap-x), env(safe-area-inset-left));
+  background: linear-gradient(to top, rgb(var(--shade) / 0.8), rgb(var(--shade) / 0.5) 45%, rgb(var(--shade) / 0));
+  pointer-events: none;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.55);
+}
+
+.stage button,
+.stage a {
+  pointer-events: auto;
+}
+
+.place {
+  display: flex;
+  align-items: flex-end;
+  max-width: 10em;
+  min-height: 2.1em; /* reserve two lines so a long place name doesn't push the layout */
+  margin: 0;
+  font-size: clamp(2.25rem, 5.4vw, 4.75rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.motion {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.0625rem, 2.6vw, 1.625rem);
+  font-weight: 450;
+  color: var(--text);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 1.5rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--accent);
+  border: 0;
+  border-radius: 999px;
+  color: var(--on-accent);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.primary:hover {
+  background: #ffcd8a;
+}
+
+.note {
+  max-width: 36rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.problem {
+  max-width: 36rem;
+  font-size: 1.125rem;
+}
+
+.problem p {
+  margin: 0 0 0.5rem;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+  text-shadow: none;
+}
+
+.text-button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.text-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Passes dialog: side sheet on desktop, bottom sheet on phones */
+
+.sheet-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(26rem, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--sheet);
+  border: 0;
+  color: var(--text);
+  animation: slide-in-right 0.28s ease-out;
+}
+
+.sheet-dialog::backdrop {
+  background: rgb(var(--shade) / 0.6);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  height: 100%;
+  padding: max(1rem, env(safe-area-inset-top)) max(var(--gap-x), env(safe-area-inset-right))
+    max(2rem, env(safe-area-inset-bottom)) max(var(--gap-x), env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+#city-form label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--field-line);
+}
+
+.field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: 1rem;
+}
+
+.field input:focus-visible {
+  outline: none;
+}
+
+.status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.status:empty {
+  display: none;
+}
+
+.choices,
+.more {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choices button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.choices button:hover {
+  color: var(--accent);
+}
+
+.result-city {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.next-pass {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.more {
+  margin-top: 1rem;
+}
+
+.more li {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#pass-details .note,
+#no-pass .note {
+  margin-top: 1rem;
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-up {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .sheet-dialog {
+    inset: auto 0 0 0;
+    width: 100%;
+    height: auto;
+    border-radius: 1rem 1rem 0 0;
+    animation-name: slide-in-up;
+  }
+
+  .sheet {
+    height: auto;
+    max-height: 88dvh;
+  }
+}
+
+/* Landscape phones: keep the globe visible */
+@media (max-height: 30rem) {
+  .stage {
+    padding-top: 4rem;
+  }
+
+  .place {
+    min-height: 0;
+    font-size: clamp(1.75rem, 5vw, 2.5rem);
+  }
+
+  .motion {
+    margin-top: 0.25rem;
+    font-size: 1rem;
+  }
+
+  .primary {
+    margin-top: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-dialog {
+    animation: none;
+  }
+}

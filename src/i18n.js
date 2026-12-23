@@ -1,0 +1,177 @@
+const STORAGE_KEY = "lang";
+const LANGUAGES = ["tr", "en"];
+
+const STRINGS = {
+  tr: {
+    title: "ISS Tracker: uzay istasyonu şu an nerede?",
+    description:
+      "Uluslararası Uzay İstasyonu şu an nerede? Gerçek gece ve gündüzle 3B bir Dünya üzerinde canlı izle, şehrinden ne zaman geçeceğini öğren.",
+    languageGroup: "Dil",
+    loading: "Konum yükleniyor…",
+    overPlace: "{place} üzerinde",
+    motion: "Saatte {speed} km hızla, {alt} km yukarıda",
+    openPasses: "Benim şehrimden ne zaman geçecek?",
+    close: "Kapat",
+    cityLabel: "Şehir",
+    search: "Ara",
+    useLocation: "Konumumu kullan",
+    searching: "Aranıyor…",
+    locating: "Konum alınıyor…",
+    chooseCity: "Birden fazla sonuç var, birini seç:",
+    cityNotFound: "Bu isimde bir şehir bulunamadı. Yazımı kontrol edip yeniden dene.",
+    searchError: "Şehir araması şu an yapılamıyor. Bağlantını kontrol edip tekrar dene.",
+    locationDenied: "Konum izni verilmedi. İstersen bir şehir arayabilirsin.",
+    locationUnavailable: "Konumun alınamadı. Bir şehir arayabilirsin.",
+    yourLocation: "Konumun",
+    noPass: "Önümüzdeki 5 gün içinde görülebilir bir geçiş yok.",
+    noPassHint:
+      "Görülebilmesi için gökyüzünün karanlık, istasyonun ise güneş ışığı altında olması gerekir.",
+    lookNote:
+      "Çok parlak bir yıldız gibi, sessizce kayarak geçer. Teleskop gerekmez, gökyüzünün açık olması yeterli.",
+    staleNote: "Yörünge verisi güncel değil, konum tam doğru olmayabilir.",
+    noWebgl: "3B Dünya bu cihazda açılamadı. Metin yine de canlı güncelleniyor.",
+    tleError:
+      "Yörünge verisi yüklenemedi, bu yüzden istasyonun konumu gösterilemiyor. Bağlantını kontrol edip tekrar dene.",
+    retry: "Tekrar dene",
+    today: "Bugün",
+    tomorrow: "Yarın",
+    nextPass:
+      "{day} saat {time}, {from} {to}, {duration}. En yüksek noktası ufuktan {elevation}° yukarıda.",
+    passRow: "{day} {time} · {from} → {to} · {duration}",
+    minuteOne: "{n} dakika",
+    minuteOther: "{n} dakika",
+    minutesShort: "{n} dk",
+  },
+  en: {
+    title: "ISS Tracker: where is the space station right now?",
+    description:
+      "Where is the International Space Station right now? Follow it live on a 3D Earth with real day and night, and find out when it passes over your city.",
+    languageGroup: "Language",
+    loading: "Loading position…",
+    overPlace: "Over {place}",
+    motion: "Moving at {speed} km/h, {alt} km up",
+    openPasses: "When will it pass over my city?",
+    close: "Close",
+    cityLabel: "City",
+    search: "Search",
+    useLocation: "Use my location",
+    searching: "Searching…",
+    locating: "Getting your location…",
+    chooseCity: "Several matches, pick one:",
+    cityNotFound: "No city found with that name. Check the spelling and try again.",
+    searchError: "City search isn't working right now. Check your connection and try again.",
+    locationDenied: "Location permission was denied. You can search for a city instead.",
+    locationUnavailable: "Couldn't get your location. You can search for a city instead.",
+    yourLocation: "Your location",
+    noPass: "No visible pass in the next 5 days.",
+    noPassHint:
+      "To be seen, the sky must be dark where you are while the station is still in sunlight.",
+    lookNote:
+      "It looks like a very bright star gliding silently. No telescope needed, just a clear sky.",
+    staleNote: "Orbit data is out of date, so the position may not be exact.",
+    noWebgl: "The 3D Earth couldn't start on this device. The text still updates live.",
+    tleError:
+      "Orbit data couldn't be loaded, so the station's position can't be shown. Check your connection and try again.",
+    retry: "Try again",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    nextPass:
+      "{day} at {time}, from {from} to {to}, {duration}. At its highest it is {elevation}° above the horizon.",
+    passRow: "{day} {time} · {from} → {to} · {duration}",
+    minuteOne: "{n} minute",
+    minuteOther: "{n} minutes",
+    minutesShort: "{n} min",
+  },
+};
+
+// Eight compass points, clockwise from north. "from" and "to" hold the forms used
+// inside a sentence; Turkish needs fixed suffixes, so they are spelled out.
+const EN_DIRECTIONS = [
+  "the north", "the northeast", "the east", "the southeast",
+  "the south", "the southwest", "the west", "the northwest",
+];
+
+const COMPASS = {
+  tr: {
+    name: ["Kuzey", "Kuzeydoğu", "Doğu", "Güneydoğu", "Güney", "Güneybatı", "Batı", "Kuzeybatı"],
+    from: ["kuzeyden", "kuzeydoğudan", "doğudan", "güneydoğudan", "güneyden", "güneybatıdan", "batıdan", "kuzeybatıdan"],
+    to: ["kuzeye", "kuzeydoğuya", "doğuya", "güneydoğuya", "güneye", "güneybatıya", "batıya", "kuzeybatıya"],
+  },
+  en: {
+    name: ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"],
+    from: EN_DIRECTIONS,
+    to: EN_DIRECTIONS,
+  },
+};
+
+let language = "en";
+let numberFormat = new Intl.NumberFormat(language);
+
+function readStoredLanguage() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return LANGUAGES.includes(stored) ? stored : null;
+  } catch {
+    // Storage can be blocked (private mode, strict settings); the choice just won't persist.
+    return null;
+  }
+}
+
+function writeStoredLanguage(value) {
+  try {
+    localStorage.setItem(STORAGE_KEY, value);
+  } catch {
+    // See readStoredLanguage.
+  }
+}
+
+function syncDocument() {
+  numberFormat = new Intl.NumberFormat(language);
+  document.documentElement.lang = language;
+  document.title = t("title");
+  document.querySelector('meta[name="description"]').setAttribute("content", t("description"));
+}
+
+export function initLanguage() {
+  const fromBrowser = navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
+  language = readStoredLanguage() ?? fromBrowser;
+  syncDocument();
+}
+
+export function getLanguage() {
+  return language;
+}
+
+export function setLanguage(next) {
+  if (!LANGUAGES.includes(next)) return;
+  language = next;
+  writeStoredLanguage(next);
+  syncDocument();
+}
+
+export function t(key, vars = {}) {
+  return STRINGS[language][key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
+}
+
+export function formatNumber(value) {
+  return numberFormat.format(value);
+}
+
+// form is "name", "from" or "to".
+export function compass(azimuthDeg, form) {
+  const index = Math.round((((azimuthDeg % 360) + 360) % 360) / 45) % 8;
+  return COMPASS[language][form][index];
+}
+
+// Fills elements marked with data-i18n (text) and data-i18n-attr ("attr:key;attr:key").
+export function applyTranslations(root = document) {
+  for (const el of root.querySelectorAll("[data-i18n]")) {
+    el.textContent = t(el.dataset.i18n);
+  }
+  for (const el of root.querySelectorAll("[data-i18n-attr]")) {
+    for (const pair of el.dataset.i18nAttr.split(";")) {
+      const [attribute, key] = pair.split(":");
+      el.setAttribute(attribute, t(key));
+    }
+  }
+}
