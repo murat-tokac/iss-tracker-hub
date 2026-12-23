@@ -10,6 +10,16 @@ const STRINGS = {
     loading: "Konum yükleniyor…",
     overPlace: "{place} üzerinde",
     motion: "Saatte {speed} km hızla, {alt} km yukarıda",
+    travelled: "Sen buradayken {km} km yol aldı",
+    replay: "Son turunu izle",
+    replayStop: "Şimdiye dön",
+    replayMotion: "Saat {time}, 92 dakikalık son turu 45 saniyede",
+    replayTravelled: "Bu turda {km} km yol aldı",
+    startsIn: "{duration} sonra",
+    happeningNow: "Şu an geçiyor, dışarı bak!",
+    hours: "{n} saat",
+    minutesLeft: "{n} dakika",
+    days: "{n} gün",
     openPasses: "Şehrimden ne zaman geçecek?",
     close: "Kapat",
     cityLabel: "Şehir",
@@ -33,11 +43,17 @@ const STRINGS = {
     tleError:
       "Yörünge verisi yüklenemedi, bu yüzden istasyonun konumu gösterilemiyor. Bağlantını kontrol edip tekrar dene.",
     retry: "Tekrar dene",
+    nextPlace: "Sırada: {place}, {time} sonra",
+    seconds: "{n} saniye",
+    cityCountdown: "{city}: {countdown}",
+    addToCalendar: "Takvime ekle",
+    calendarTitle: "Uzay istasyonu geçiyor ({city})",
+    credit: "Bulutlar gerçek ve günceldir. Değiştirilmiş EUMETSAT verisi içerir.",
     today: "Bugün",
     tomorrow: "Yarın",
     yesterday: "Dün",
     nextPass:
-      "{day} {time}{suffix} görünecek: {from} {to} doğru, {duration}. En yüksek noktası ufuktan {elevation}° yukarıda.",
+      "{duration} boyunca {from} {to} doğru geçecek. En yüksek noktası ufuktan {elevation}° yukarıda.",
     passRow: "{day} {time} · {from} → {to} · {duration}",
     minuteOne: "{n} dakika",
     minuteOther: "{n} dakika",
@@ -51,6 +67,16 @@ const STRINGS = {
     loading: "Loading position…",
     overPlace: "Over {place}",
     motion: "Moving at {speed} km/h, {alt} km up",
+    travelled: "It has flown {km} km since you arrived",
+    replay: "Watch its last orbit",
+    replayStop: "Back to now",
+    replayMotion: "At {time}, its last 92-minute orbit in 45 seconds",
+    replayTravelled: "{km} km flown in this orbit",
+    startsIn: "in {duration}",
+    happeningNow: "It is passing right now, look outside!",
+    hours: "{n} hr",
+    minutesLeft: "{n} min",
+    days: "{n} d",
     openPasses: "When will it pass over my city?",
     close: "Close",
     cityLabel: "City",
@@ -74,11 +100,17 @@ const STRINGS = {
     tleError:
       "Orbit data couldn't be loaded, so the station's position can't be shown. Check your connection and try again.",
     retry: "Try again",
+    nextPlace: "Next: {place}, in {time}",
+    seconds: "{n} sec",
+    cityCountdown: "{city}: {countdown}",
+    addToCalendar: "Add to calendar",
+    calendarTitle: "Space station passes over {city}",
+    credit: "The clouds are real and recent. Contains modified EUMETSAT data.",
     today: "Today",
     tomorrow: "Tomorrow",
     yesterday: "Yesterday",
     nextPass:
-      "{day} at {time}, from {from} to {to}, {duration}. At its highest it is {elevation}° above the horizon.",
+      "It crosses from {from} to {to} in {duration}. At its highest it is {elevation}° above the horizon.",
     passRow: "{day} {time} · {from} → {to} · {duration}",
     minuteOne: "{n} minute",
     minuteOther: "{n} minutes",
@@ -163,6 +195,10 @@ export function formatNumber(value) {
 export function compass(azimuthDeg, form) {
   const index = Math.round((((azimuthDeg % 360) + 360) % 360) / 45) % 8;
   return COMPASS[language][form][index];
+}
+
+export function compassNames() {
+  return COMPASS[language].name;
 }
 
 // Fills elements marked with data-i18n (text) and data-i18n-attr ("attr:key;attr:key").

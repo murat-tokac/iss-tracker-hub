@@ -13,7 +13,7 @@ import { altitudeToRadius, latLonToVector } from "./coords.js";
 const HALF_SPAN_MS = 46 * 60 * 1000;
 const STEP_MS = 20 * 1000;
 const REFRESH_MS = 60 * 1000;
-const TUBE_RADIUS = 0.0018;
+const TUBE_RADIUS = 0.0012;
 const RADIAL_SEGMENTS = 5;
 
 const vertexShader = /* glsl */ `
@@ -35,7 +35,7 @@ const fragmentShader = /* glsl */ `
     float offset = vTime - nowFraction;
     // abs(offset) * 2.0 is 0 at the station and 1 half a revolution away.
     float fade = 1.0 - smoothstep(0.2, 1.0, abs(offset) * 2.0);
-    float strength = mix(0.25, 0.7, smoothstep(-0.004, 0.004, offset));
+    float strength = mix(0.16, 0.6, smoothstep(-0.004, 0.004, offset));
     gl_FragColor = vec4(color, fade * strength);
     #include <colorspace_fragment>
   }
@@ -57,7 +57,7 @@ export function createOrbitLine(orbit) {
 
   function update(date) {
     const time = date.getTime();
-    if (time - sampledAt >= REFRESH_MS) {
+    if (Math.abs(time - sampledAt) >= REFRESH_MS) {
       sampledAt = time;
       mesh.geometry.dispose();
       mesh.geometry = createGeometry(orbit, sampledAt);

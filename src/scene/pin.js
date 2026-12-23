@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  CanvasTexture,
   CylinderGeometry,
   Group,
   Mesh,
@@ -7,12 +8,14 @@ import {
   RingGeometry,
   Sprite,
   SpriteMaterial,
+  SRGBColorSpace,
   Vector3,
 } from "three";
 import { latLonToVector } from "./coords.js";
 import { createGlowTexture } from "./glow-texture.js";
 
 const PIN_COLOR = 0xffd18a;
+const LABEL_HEIGHT = 0.024;
 const STEM_HEIGHT = 0.035;
 // Lifted slightly above the surface so the ring does not flicker into the Earth.
 const SURFACE_RADIUS = 1.002;
@@ -61,5 +64,49 @@ export function createPin() {
     object.quaternion.setFromUnitVectors(LOCAL_UP, surfaceUp);
   }
 
-  return { object, setLocation };
+  let label = null;
+
+  function setLabel(text) {
+    if (label) {
+      object.remove(label);
+      label.material.map.dispose();
+      label.material.dispose();
+      label = null;
+    }
+    if (!text) return;
+    label = createLabel(text);
+    object.add(label);
+  }
+
+  return { object, setLocation, setLabel };
+}
+
+// The city's name just below the ring, always the same size on screen.
+function createLabel(text) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const font = "600 56px 'Instrument Sans Variable', sans-serif";
+  context.font = font;
+  canvas.width = Math.ceil(context.measureText(text).width) + 32;
+  canvas.height = 80;
+  context.font = font; // resizing a canvas resets it
+  context.textBaseline = "middle";
+  context.shadowColor = "rgba(0, 0, 0, 0.9)";
+  context.shadowBlur = 12;
+  context.fillStyle = "#fff3dc";
+  context.fillText(text, 16, 42);
+
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  const sprite = new Sprite(new SpriteMaterial({
+    map,
+    sizeAttenuation: false,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  }));
+  sprite.center.set(0.5, 1.45);
+  sprite.scale.set((LABEL_HEIGHT * canvas.width) / canvas.height, LABEL_HEIGHT, 1);
+  sprite.renderOrder = 1;
+  return sprite;
 }

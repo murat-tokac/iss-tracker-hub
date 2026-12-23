@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createOrbit, findVisiblePasses, sunElevation, sunPosition } from "../src/orbit.js";
-import { parseTle, tleEpoch } from "../src/tle.js";
+import { createOrbit, findVisiblePasses, passTrack, sunElevation, sunPosition } from "../src/orbit.js";
+import { isUsable, parseTle, tleEpoch } from "../src/tle.js";
 
 const TLE = `ISS (ZARYA)
 1 25544U 98067A   26357.51045748  .00004187  00000+0  81399-4 0  9990
@@ -35,6 +35,27 @@ test("visible passes match an independent source", () => {
     assertNear(pass.start.elevation, startElevation, 1, "start elevation");
     assertNear(pass.peak.elevation, peakElevation, 1, "peak elevation");
   });
+});
+
+test("a pass track starts, peaks and ends with its pass", () => {
+  const [pass] = findVisiblePasses(orbit, ANKARA, { from: new Date("2026-12-24T01:00:00+03:00"), days: 1 });
+  const track = passTrack(orbit, ANKARA, pass);
+  assert.equal(track.length, 41);
+  assertNear(track[0].azimuth, pass.start.azimuth, 0.01, "start azimuth");
+  assertNear(track.at(-1).azimuth, pass.end.azimuth, 0.01, "end azimuth");
+  assertNear(Math.max(...track.map((point) => point.elevation)), pass.peak.elevation, 0.2, "peak");
+  // Seen low in the north from Ankara, so the station itself is well north of the city.
+  assert.ok(track.every((point) => point.lat > ANKARA.lat && point.altKm > 400));
+});
+
+test("old orbits and predictions for later days are refused", () => {
+  const tle = parseTle(TLE);
+  const epoch = tleEpoch(tle);
+  const day = 86_400_000;
+  assert.equal(isUsable(tle, epoch + day), true);
+  assert.equal(isUsable(tle, epoch - 0.2 * day), true);
+  assert.equal(isUsable(tle, epoch + 8 * day), false);
+  assert.equal(isUsable(tle, epoch - 9 * day), false);
 });
 
 test("every visible pass happens in a dark sky", () => {

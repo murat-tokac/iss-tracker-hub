@@ -15,15 +15,23 @@ import { latLonToVector } from "./scene/coords.js";
 import { disposeObject } from "./scene/dispose.js";
 import { createEarth } from "./scene/earth.js";
 import { createOrbitLine } from "./scene/orbit-line.js";
+import { createPassArc } from "./scene/pass-arc.js";
 import { createPin } from "./scene/pin.js";
 import { createStars } from "./scene/stars.js";
 import { createStation, sunlitFraction } from "./scene/station.js";
+import { createSun } from "./scene/sun.js";
 
 const MAX_PIXEL_RATIO = 2;
+// Fast screens ask for up to 240 frames a second; this keeps it near 60 to 80.
+const MIN_FRAME_MS = 12;
+// When frames stay slower than this, the picture is drawn with fewer pixels instead.
+// Phones saving battery run at 30 frames (33 ms) on purpose, which must not count as slow.
+const SLOW_FRAME_MS = 40;
+const FRAMES_PER_CHECK = 60;
 const SUN_INTENSITY = 3;
 const MODEL_URL = `${import.meta.env.BASE_URL}models/iss.glb`;
 
-export function createScene(container, { orbit, sunPosition }) {
+export function createScene(container, { orbit, sunPosition, clock }) {
   let renderer;
   try {
     renderer = new WebGLRenderer({ antialias: true });
@@ -36,7 +44,7 @@ export function createScene(container, { orbit, sunPosition }) {
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(35, 1, 0.01, 200);
+  const camera = new PerspectiveCamera(35, 1, 0.02, 200);
   // Earth, atmosphere and light all read this one vector, updated every frame.
   const sunDirection = new Vector3(1, 0, 0);
   const sunLight = new DirectionalLight(0xffffff, SUN_INTENSITY);
@@ -50,6 +58,8 @@ export function createScene(container, { orbit, sunPosition }) {
   const orbitLine = createOrbitLine(orbit);
   const station = createStation(orbit);
   const pin = createPin();
+  const sun = createSun(sunDirection);
+  const passArc = createPassArc();
   scene.add(
     sunLight,
     stars.object,
@@ -58,10 +68,11 @@ export function createScene(container, { orbit, sunPosition }) {
     orbitLine.object,
     station.object,
     pin.object,
+    sun.object,
+    passArc.object,
   );
   let environment = createEnvironment(renderer);
   scene.environment = environment.texture;
-  scene.environmentIntensity = 1.1;
 
   const rig = createCameraRig(camera, renderer.domElement);
   station.load(MODEL_URL).catch(() => {
@@ -72,22 +83,51 @@ export function createScene(container, { orbit, sunPosition }) {
   let disposed = false;
   let contextLost = false;
   let lastFrameTime = 0;
+  let pixelRatioLimit = MAX_PIXEL_RATIO;
+  let slowness = 0;
+  let frames = 0;
 
   function updateSun(date) {
-    const sun = sunPosition(date);
-    latLonToVector(sun.lat, sun.lon, 1, sunDirection);
+    const { lat, lon } = sunPosition(date);
+    latLonToVector(lat, lon, 1, sunDirection);
     sunLight.position.copy(sunDirection);
+    sun.update();
+  }
+
+  function adaptResolution(frameMs) {
+    slowness += Math.min(frameMs, 100);
+    frames += 1;
+    if (frames < FRAMES_PER_CHECK) return;
+    if (slowness / frames > SLOW_FRAME_MS && renderer.getPixelRatio() > 1) {
+      pixelRatioLimit = Math.max(1, renderer.getPixelRatio() * 0.75);
+      resize();
+    }
+    slowness = 0;
+    frames = 0;
+  }
+
+  function onAnimationFrame(time) {
+    const elapsed = time - lastFrameTime;
+    if (elapsed < MIN_FRAME_MS) return;
+    adaptResolution(elapsed);
+    renderFrame(time);
   }
 
   function renderFrame(time) {
     const deltaSeconds = Math.min((time - lastFrameTime) / 1000, 0.1);
     lastFrameTime = time;
-    const now = new Date();
+    const now = clock.now();
     updateSun(now);
     station.update(now, camera.position);
-    sunLight.intensity = SUN_INTENSITY * sunlitFraction(station.position, sunDirection);
+    const sunlit = sunlitFraction(station.position, sunDirection);
+    sunLight.intensity = SUN_INTENSITY * (0.12 + 0.88 * sunlit);
+    // In sunlight less fill gives the station contrast against bright clouds.
+    scene.environmentIntensity = 1.3 - 0.55 * sunlit;
+    station.setGlow(1 - 0.85 * sunlit);
     orbitLine.update(now);
-    rig.update(deltaSeconds, time, station, sunDirection);
+    earth.update(deltaSeconds);
+    passArc.update(deltaSeconds);
+    rig.update(deltaSeconds, time, station, sunDirection, clock.replaying);
     renderer.render(scene, camera);
   }
 
@@ -95,14 +135,14 @@ export function createScene(container, { orbit, sunPosition }) {
   function syncLoop() {
     const shouldRun = started && !disposed && !contextLost && !document.hidden;
     if (shouldRun) lastFrameTime = performance.now();
-    renderer.setAnimationLoop(shouldRun ? renderFrame : null);
+    renderer.setAnimationLoop(shouldRun ? onAnimationFrame : null);
   }
 
   function resize() {
     const width = container.clientWidth;
     const height = container.clientHeight;
     if (width === 0 || height === 0) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioLimit));
     renderer.setSize(width, height);
     stars.setPixelRatio(renderer.getPixelRatio());
     rig.resize(width, height);
@@ -135,9 +175,12 @@ export function createScene(container, { orbit, sunPosition }) {
     await renderer.compileAsync(scene, camera);
     if (disposed) return;
     started = true;
-    rig.startIntro();
     renderFrame(performance.now());
     syncLoop();
+    container.classList.add("ready");
+    earth.loadClouds(Math.max(container.clientWidth, container.clientHeight) < 1000).catch(() => {
+      // Without the cloud service the sky is simply clear.
+    });
   })();
 
   function dispose() {
@@ -159,7 +202,18 @@ export function createScene(container, { orbit, sunPosition }) {
   return {
     ready,
     setObserver: (location) => pin.setLocation(location),
-    resetView: () => rig.reset(),
+    // Flies to a city and draws the pass above it.
+    showPass(city, track, label) {
+      pin.setLabel(label);
+      passArc.set(city, track);
+      rig.setFocus(passArc.center(city, track));
+    },
+    hidePass() {
+      pin.setLabel(null);
+      passArc.set(null, null);
+      rig.setFocus(null);
+    },
+    follow: () => rig.follow(),
     dispose,
   };
 }
@@ -175,6 +229,5 @@ function createEnvironment(renderer) {
 }
 
 function createUnavailableScene(error) {
-  const doNothing = () => {};
-  return { ready: Promise.reject(error), setObserver: doNothing, resetView: doNothing, dispose: doNothing };
+  return { ready: Promise.reject(error), dispose() {} };
 }

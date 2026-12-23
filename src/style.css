@@ -62,6 +62,12 @@ button {
 
 #scene canvas {
   display: block;
+  opacity: 0;
+  transition: opacity 1.4s ease-out;
+}
+
+#scene.ready canvas {
+  opacity: 1;
 }
 
 /* Top bar */
@@ -76,7 +82,7 @@ button {
   gap: 1rem;
   padding: max(1rem, env(safe-area-inset-top)) max(var(--gap-x), env(safe-area-inset-right)) 2.5rem
     max(var(--gap-x), env(safe-area-inset-left));
-  background: linear-gradient(to bottom, rgb(var(--shade) / 0.6), rgb(var(--shade) / 0));
+  background: linear-gradient(to bottom, rgb(var(--shade) / 0.25), rgb(var(--shade) / 0));
   pointer-events: none;
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
 }
@@ -147,6 +153,7 @@ button {
     max(var(--gap-x), env(safe-area-inset-left));
   background: linear-gradient(to top, rgb(var(--shade) / 0.8), rgb(var(--shade) / 0.5) 45%, rgb(var(--shade) / 0));
   pointer-events: none;
+  transition: opacity 0.35s;
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.55);
 }
 
@@ -176,11 +183,62 @@ button {
   color: var(--text);
 }
 
+.travelled {
+  min-height: 1.5em;
+  margin: 0.25rem 0 0;
+  color: var(--accent);
+  font-size: clamp(1rem, 1.6vw, 1.1875rem);
+  font-weight: 500;
+}
+
+.next-place {
+  min-height: 1.5em;
+  margin: 0.125rem 0 0;
+  color: var(--muted);
+  font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.replay-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--line);
+}
+
+.replay-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.secondary {
+  min-height: 48px;
+  padding: 0.5rem 1.25rem;
+  background: rgb(var(--shade) / 0.45);
+  border: 1px solid rgb(246 241 231 / 0.45);
+  border-radius: 999px;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.secondary:hover {
+  background: rgb(var(--shade) / 0.7);
+  border-color: var(--text);
+}
+
 .primary {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  margin-top: 1.5rem;
+  min-height: 48px;
   padding: 0.5rem 1.25rem;
   background: var(--accent);
   border: 0;
@@ -199,6 +257,11 @@ button {
   margin: 0.75rem 0 0;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.credit {
+  margin-top: auto;
+  font-size: 0.75rem;
 }
 
 .problem {
@@ -251,8 +314,13 @@ button {
   animation: slide-in-right 0.28s ease-out;
 }
 
+/* The globe stays bright: it shows the pass while the panel explains it. */
 .sheet-dialog::backdrop {
-  background: rgb(var(--shade) / 0.6);
+  background: none;
+}
+
+body:has(.sheet-dialog[open]) .stage {
+  opacity: 0;
 }
 
 .sheet {
@@ -264,6 +332,8 @@ button {
     max(2rem, env(safe-area-inset-bottom)) max(var(--gap-x), env(safe-area-inset-left));
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 .sheet-head {
@@ -275,7 +345,7 @@ button {
 
 .sheet-head h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.25;
   text-wrap: balance;
@@ -284,6 +354,16 @@ button {
 #city-form label {
   display: block;
   color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field-head .text-button {
   font-size: 0.875rem;
 }
 
@@ -321,8 +401,11 @@ button {
 
 /* Kept in the page while empty, so screen readers announce later changes. */
 .status:empty {
-  height: 0;
-  margin: 0;
+  position: absolute;
+}
+
+.choices:empty {
+  display: none;
 }
 
 .choices,
@@ -353,11 +436,32 @@ button {
   color: var(--accent);
 }
 
-.next-pass {
+.next-when {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 500;
-  line-height: 1.4;
+  color: var(--muted);
+  font-size: 1.0625rem;
+}
+
+.next-when strong {
+  display: block;
+  color: var(--text);
+  font-size: 4rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.countdown {
+  margin: 0.375rem 0 1rem;
+  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.next-pass {
+  margin: 0.875rem 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
   text-wrap: pretty;
 }
 
@@ -365,9 +469,23 @@ button {
   margin-top: 1rem;
 }
 
-.more li {
-  padding: 0.625rem 0;
+.more button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  background: none;
+  border: 0;
   border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.more button:hover,
+.more button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.more button[aria-pressed="true"] {
+  font-weight: 600;
 }
 
 #pass-details .note,
@@ -390,6 +508,14 @@ button {
 }
 
 @media (max-width: 40rem) {
+  .buttons {
+    flex-direction: column;
+  }
+
+  .buttons button {
+    justify-content: center;
+  }
+
   .sheet-dialog {
     inset: auto 0 0 0;
     width: 100%;
@@ -399,8 +525,9 @@ button {
   }
 
   .sheet {
+    gap: 0.75rem;
     height: auto;
-    max-height: 88dvh;
+    max-height: 58dvh;
   }
 }
 
@@ -420,7 +547,7 @@ button {
     font-size: 1rem;
   }
 
-  .primary {
+  .buttons {
     margin-top: 0.75rem;
   }
 }
@@ -433,4 +560,18 @@ button {
 
 .result-city:focus {
   outline: none;
+}
+
+/* Where to look in the sky */
+
+.sky-view {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.sky-view text {
+  fill: #cdc6b8;
 }

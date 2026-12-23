@@ -99,7 +99,7 @@ function dayLabel(date, timeZone, now) {
   return new Intl.DateTimeFormat(getLanguage(), { timeZone, weekday: "long" }).format(date);
 }
 
-function formatTime(date, timeZone) {
+export function formatTime(date, timeZone) {
   if (getLanguage() === "en") {
     return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(date);
   }
@@ -113,32 +113,40 @@ function formatTime(date, timeZone) {
   return `${partValue(parts, "hour")}.${partValue(parts, "minute")}`;
 }
 
-// Turkish "at": 07.08'de, 21.14'te, 06.30'da. The ending follows the last number spoken.
-function atSuffix(time) {
-  if (getLanguage() !== "tr") return "";
-  const [hour, minute] = time.split(".").map(Number);
-  const spoken = minute === 0 ? hour : minute;
-  const byUnit = ["", "de", "de", "te", "te", "te", "da", "de", "de", "da"];
-  const byTen = ["da", "da", "de", "da", "ta", "de"];
-  return `'${byUnit[spoken % 10] || byTen[spoken / 10]}`;
-}
-
 function passMinutes(pass) {
   return Math.max(1, Math.round((pass.end.time - pass.start.time) / MS_PER_MINUTE));
 }
 
-export function describeNextPass(pass, timeZone, now) {
+export function describeNextPass(pass) {
   const minutes = passMinutes(pass);
-  const time = formatTime(pass.start.time, timeZone);
   return t("nextPass", {
-    day: dayLabel(pass.start.time, timeZone, now),
-    time,
-    suffix: atSuffix(time),
     from: compass(pass.start.azimuth, "from"),
     to: compass(pass.end.azimuth, "to"),
     duration: t(minutes === 1 ? "minuteOne" : "minuteOther", { n: minutes }),
     elevation: Math.round(pass.peak.elevation),
   });
+}
+
+export function passDay(pass, timeZone, now) {
+  return dayLabel(pass.start.time, timeZone, now);
+}
+
+export function passTime(pass, timeZone) {
+  return formatTime(pass.start.time, timeZone);
+}
+
+// "4 saat 41 dakika sonra", or a call to look outside while it is happening.
+export function describeCountdown(pass, now) {
+  if (now >= pass.start.time) return t("happeningNow");
+  const total = Math.ceil((pass.start.time - now) / MS_PER_MINUTE);
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const minutes = total % 60;
+  const parts = [];
+  if (days) parts.push(t("days", { n: days }));
+  if (hours) parts.push(t("hours", { n: hours }));
+  if (!days && minutes) parts.push(t("minutesLeft", { n: minutes }));
+  return t("startsIn", { duration: parts.join(" ") });
 }
 
 export function describePassRow(pass, timeZone, now) {

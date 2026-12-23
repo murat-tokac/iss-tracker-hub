@@ -6,6 +6,13 @@ const SOURCES = [
     read: async (response) => parseTle(await response.text()),
   },
   {
+    url: "https://api.wheretheiss.at/v1/satellites/25544/tles",
+    read: async (response) => {
+      const { line1, line2 } = await response.json();
+      return parseTle(`${line1}\n${line2}`);
+    },
+  },
+  {
     url: "https://tle.ivanstanojevic.me/api/tle/25544",
     read: async (response) => {
       const { line1, line2 } = await response.json();
@@ -17,6 +24,7 @@ const SOURCES = [
 const STORAGE_KEY = "iss-tle";
 const HOUR = 3_600_000;
 const FRESH_FOR = 6 * HOUR;
+const USABLE_AHEAD = 12 * HOUR;
 const USABLE_FOR = 7 * 24 * HOUR; // after a week the ISS has drifted minutes off
 
 export function parseTle(text) {
@@ -34,7 +42,12 @@ export function tleEpoch({ line1 }) {
   return Date.UTC(year, 0, 1) + (day - 1) * 24 * HOUR;
 }
 
-const isUsable = (tle) => Date.now() - tleEpoch(tle) < USABLE_FOR;
+// Some sources also publish predicted orbits dated days ahead. Those already include
+// planned engine burns, so today they are wrong by minutes.
+export function isUsable(tle, now = Date.now()) {
+  const age = now - tleEpoch(tle);
+  return age > -USABLE_AHEAD && age < USABLE_FOR;
+}
 
 function readSaved() {
   try {

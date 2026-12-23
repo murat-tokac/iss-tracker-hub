@@ -14,10 +14,10 @@ import { altitudeToRadius, latLonToVector } from "./coords.js";
 import { disposeObject } from "./dispose.js";
 import { createGlowTexture } from "./glow-texture.js";
 
-// At true scale (about 109 m) the station would be invisible. 0.095 Earth radii
-// (about 600 km) is large enough to recognise at a glance.
-const MODEL_SIZE = 0.095;
-const GLOW_OPACITY = 0.45;
+// At true scale (about 109 m) the station would be invisible. 0.25 Earth radii
+// (about 1600 km) makes it the subject of the picture.
+const MODEL_SIZE = 0.25;
+const GLOW_OPACITY = 0.3;
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 
 export function createStation(orbit) {
@@ -32,6 +32,7 @@ export function createStation(orbit) {
   const marker = createSprite(glowTexture, 0xfff6e8, 1, 0.035);
   object.add(glow, marker);
   let disposed = false;
+  let glowLevel = 1;
 
   async function load(url) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -58,7 +59,7 @@ export function createStation(orbit) {
 
     // Fade the glow when the camera comes close, so it does not hide the model.
     const distance = cameraPosition.distanceTo(object.position);
-    glow.material.opacity = GLOW_OPACITY * MathUtils.smoothstep(distance, 0.2, 1.2);
+    glow.material.opacity = GLOW_OPACITY * glowLevel * MathUtils.smoothstep(distance, 0.2, 1.2);
   }
 
   function dispose() {
@@ -66,7 +67,7 @@ export function createStation(orbit) {
     disposeObject(object);
   }
 
-  return { object, position: object.position, forward, load, update, dispose };
+  return { object, position: object.position, forward, load, update, dispose, setGlow: (level) => (glowLevel = level) };
 }
 
 // 1 in sunlight, 0 inside the Earth's shadow (treated as a cylinder behind it),
