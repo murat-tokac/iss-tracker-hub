@@ -1,4 +1,4 @@
-import { MathUtils, Quaternion, Vector3 } from "three";
+import { MathUtils, Spherical, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const IDLE_MS = 8000;
@@ -111,20 +111,20 @@ function followPosition(station, sunDirection, distance, target) {
   return target.normalize().multiplyScalar(distance);
 }
 
-const fromDirection = new Vector3();
-const toDirection = new Vector3();
-const fullTurn = new Quaternion();
-const partialTurn = new Quaternion();
+const fromAngles = new Spherical();
+const toAngles = new Spherical();
 
-// Turns the direction and blends the distance separately, so the camera
-// swings around the Earth instead of cutting a straight line through it.
+// Blends distance, latitude and longitude separately, so the camera swings
+// around the Earth and never crosses a pole, where the view would flip over.
 function moveAlongSphere(target, from, to, amount) {
-  const distance = MathUtils.lerp(from.length(), to.length(), amount);
-  fromDirection.copy(from).normalize();
-  toDirection.copy(to).normalize();
-  fullTurn.setFromUnitVectors(fromDirection, toDirection);
-  partialTurn.identity().slerp(fullTurn, amount);
-  return target.copy(fromDirection).applyQuaternion(partialTurn).multiplyScalar(distance);
+  fromAngles.setFromVector3(from);
+  toAngles.setFromVector3(to);
+  const turn = toAngles.theta - fromAngles.theta;
+  const shortestTurn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  fromAngles.radius = MathUtils.lerp(fromAngles.radius, toAngles.radius, amount);
+  fromAngles.phi = MathUtils.lerp(fromAngles.phi, toAngles.phi, amount);
+  fromAngles.theta += shortestTurn * amount;
+  return target.setFromSpherical(fromAngles.makeSafe());
 }
 
 // Where the Earth sits on screen, as fractions of the canvas size. Wide screens

@@ -227,11 +227,12 @@ function openDialog() {
 
 async function startScene() {
   sceneStarted = true;
+  const created = createScene(els.scene, { orbit, sunPosition });
   try {
-    const created = createScene(els.scene, { orbit, sunPosition });
     await created.ready;
     scene = created;
   } catch {
+    created.dispose();
     els.webglNote.hidden = false;
     return;
   }

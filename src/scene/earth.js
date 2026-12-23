@@ -72,12 +72,12 @@ const fragmentShader = /* glsl */ `
     color += texture2D(nightMap, vUv).rgb * vec3(1.0, 0.8, 0.52) * 2.6 * darkness;
 
     // Sun glint on water (Blinn-Phong highlight masked to the oceans).
-    vec3 halfVector = normalize(sunDirection + viewDirection);
+    vec3 halfVector = normalize(sunDirection + viewDirection + normal * 1e-4); // never zero length
     float glint = pow(max(dot(normal, halfVector), 0.0), 28.0) * water * daylight;
     color += vec3(1.0, 0.9, 0.75) * glint * 0.035;
 
     // Toward the limb we look through more air, so the surface fades into it.
-    float rim = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
+    float rim = pow(1.0 - clamp(dot(normal, viewDirection), 0.0, 1.0), 3.0);
     color = mix(color, airColor(sunAngle), rim);
 
     gl_FragColor = vec4(color, 1.0);

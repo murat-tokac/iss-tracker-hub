@@ -319,8 +319,10 @@ button {
   color: var(--muted);
 }
 
+/* Kept in the page while empty, so screen readers announce later changes. */
 .status:empty {
-  display: none;
+  height: 0;
+  margin: 0;
 }
 
 .choices,

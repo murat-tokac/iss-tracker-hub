@@ -59,7 +59,8 @@ export function createScene(container, { orbit, sunPosition }) {
     station.object,
     pin.object,
   );
-  scene.environment = createEnvironment(renderer);
+  let environment = createEnvironment(renderer);
+  scene.environment = environment.texture;
   scene.environmentIntensity = 1.1;
 
   const rig = createCameraRig(camera, renderer.domElement);
@@ -116,8 +117,9 @@ export function createScene(container, { orbit, sunPosition }) {
 
   function handleContextRestored() {
     contextLost = false;
-    scene.environment.dispose();
-    scene.environment = createEnvironment(renderer);
+    environment.dispose();
+    environment = createEnvironment(renderer);
+    scene.environment = environment.texture;
     syncLoop();
   }
 
@@ -149,7 +151,7 @@ export function createScene(container, { orbit, sunPosition }) {
     rig.dispose();
     station.dispose();
     disposeObject(scene);
-    scene.environment.dispose();
+    environment.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   }
@@ -166,10 +168,10 @@ export function createScene(container, { orbit, sunPosition }) {
 function createEnvironment(renderer) {
   const generator = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
-  const texture = generator.fromScene(room, 0.04).texture;
+  const target = generator.fromScene(room, 0.04);
   room.dispose();
   generator.dispose();
-  return texture;
+  return target;
 }
 
 function createUnavailableScene(error) {
