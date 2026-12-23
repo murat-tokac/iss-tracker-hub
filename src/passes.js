@@ -32,7 +32,7 @@ function toCity(result, language) {
     name: [result.name, province, countryName(result, language)].filter(Boolean).join(", "),
     lat: result.latitude,
     lon: result.longitude,
-    timeZone: result.timezone ?? browserTimeZone(),
+    timeZone: isValidTimeZone(result.timezone) ? result.timezone : browserTimeZone(),
   };
 }
 
@@ -95,6 +95,7 @@ function dayLabel(date, timeZone, now) {
   const diff = calendarDay(date, timeZone) - calendarDay(now, timeZone);
   if (diff === 0) return t("today");
   if (diff === 1) return t("tomorrow");
+  if (diff === -1) return t("yesterday"); // a pass that began just before midnight
   return new Intl.DateTimeFormat(getLanguage(), { timeZone, weekday: "long" }).format(date);
 }
 
@@ -112,15 +113,27 @@ function formatTime(date, timeZone) {
   return `${partValue(parts, "hour")}.${partValue(parts, "minute")}`;
 }
 
+// Turkish "at": 07.08'de, 21.14'te, 06.30'da. The ending follows the last number spoken.
+function atSuffix(time) {
+  if (getLanguage() !== "tr") return "";
+  const [hour, minute] = time.split(".").map(Number);
+  const spoken = minute === 0 ? hour : minute;
+  const byUnit = ["", "de", "de", "te", "te", "te", "da", "de", "de", "da"];
+  const byTen = ["da", "da", "de", "da", "ta", "de"];
+  return `'${byUnit[spoken % 10] || byTen[spoken / 10]}`;
+}
+
 function passMinutes(pass) {
   return Math.max(1, Math.round((pass.end.time - pass.start.time) / MS_PER_MINUTE));
 }
 
 export function describeNextPass(pass, timeZone, now) {
   const minutes = passMinutes(pass);
+  const time = formatTime(pass.start.time, timeZone);
   return t("nextPass", {
     day: dayLabel(pass.start.time, timeZone, now),
-    time: formatTime(pass.start.time, timeZone),
+    time,
+    suffix: atSuffix(time),
     from: compass(pass.start.azimuth, "from"),
     to: compass(pass.end.azimuth, "to"),
     duration: t(minutes === 1 ? "minuteOne" : "minuteOther", { n: minutes }),

@@ -3,14 +3,14 @@ const LANGUAGES = ["tr", "en"];
 
 const STRINGS = {
   tr: {
-    title: "ISS Tracker: uzay istasyonu şu an nerede?",
+    title: "ISS Tracker: Uzay istasyonu şu an nerede?",
     description:
-      "Uluslararası Uzay İstasyonu şu an nerede? Gerçek gece ve gündüzle 3B bir Dünya üzerinde canlı izle, şehrinden ne zaman geçeceğini öğren.",
+      "Uluslararası Uzay İstasyonu şu an nerede? İstasyonu gecesi ve gündüzü gerçek olan 3B Dünya üzerinde canlı izle, şehrinden ne zaman geçeceğini öğren.",
     languageGroup: "Dil",
     loading: "Konum yükleniyor…",
     overPlace: "{place} üzerinde",
     motion: "Saatte {speed} km hızla, {alt} km yukarıda",
-    openPasses: "Benim şehrimden ne zaman geçecek?",
+    openPasses: "Şehrimden ne zaman geçecek?",
     close: "Kapat",
     cityLabel: "Şehir",
     search: "Ara",
@@ -18,25 +18,26 @@ const STRINGS = {
     searching: "Aranıyor…",
     locating: "Konum alınıyor…",
     chooseCity: "Birden fazla sonuç var, birini seç:",
-    cityNotFound: "Bu isimde bir şehir bulunamadı. Yazımı kontrol edip yeniden dene.",
+    cityNotFound: "Bu isimde bir şehir bulunamadı. Yazımı kontrol edip tekrar dene.",
     searchError: "Şehir araması şu an yapılamıyor. Bağlantını kontrol edip tekrar dene.",
     locationDenied: "Konum izni verilmedi. İstersen bir şehir arayabilirsin.",
     locationUnavailable: "Konumun alınamadı. Bir şehir arayabilirsin.",
     yourLocation: "Konumun",
-    noPass: "Önümüzdeki 5 gün içinde görülebilir bir geçiş yok.",
+    noPass: "Önümüzdeki 5 gün içinde gözle görülebilecek bir geçiş yok.",
     noPassHint:
-      "Görülebilmesi için gökyüzünün karanlık, istasyonun ise güneş ışığı altında olması gerekir.",
+      "İstasyonu görebilmek için gökyüzü karanlık olmalı, istasyon ise hâlâ güneş almalı.",
     lookNote:
-      "Çok parlak bir yıldız gibi, sessizce kayarak geçer. Teleskop gerekmez, gökyüzünün açık olması yeterli.",
+      "Çok parlak bir yıldız gibi, sessizce kayarak geçer. Teleskop gerekmez, gökyüzünün açık olması yeterli. Saatler şehrin yerel saatidir.",
     staleNote: "Yörünge verisi güncel değil, konum tam doğru olmayabilir.",
-    noWebgl: "3B Dünya bu cihazda açılamadı. Metin yine de canlı güncelleniyor.",
+    noWebgl: "3B Dünya bu cihazda açılamadı. Konum bilgisi yine de canlı güncelleniyor.",
     tleError:
       "Yörünge verisi yüklenemedi, bu yüzden istasyonun konumu gösterilemiyor. Bağlantını kontrol edip tekrar dene.",
     retry: "Tekrar dene",
     today: "Bugün",
     tomorrow: "Yarın",
+    yesterday: "Dün",
     nextPass:
-      "{day} saat {time}, {from} {to}, {duration}. En yüksek noktası ufuktan {elevation}° yukarıda.",
+      "{day} {time}{suffix} görünecek: {from} {to} doğru, {duration}. En yüksek noktası ufuktan {elevation}° yukarıda.",
     passRow: "{day} {time} · {from} → {to} · {duration}",
     minuteOne: "{n} dakika",
     minuteOther: "{n} dakika",
@@ -67,7 +68,7 @@ const STRINGS = {
     noPassHint:
       "To be seen, the sky must be dark where you are while the station is still in sunlight.",
     lookNote:
-      "It looks like a very bright star gliding silently. No telescope needed, just a clear sky.",
+      "It looks like a very bright star gliding silently. No telescope needed, just a clear sky. Times are local to the city.",
     staleNote: "Orbit data is out of date, so the position may not be exact.",
     noWebgl: "The 3D Earth couldn't start on this device. The text still updates live.",
     tleError:
@@ -75,6 +76,7 @@ const STRINGS = {
     retry: "Try again",
     today: "Today",
     tomorrow: "Tomorrow",
+    yesterday: "Yesterday",
     nextPass:
       "{day} at {time}, from {from} to {to}, {duration}. At its highest it is {elevation}° above the horizon.",
     passRow: "{day} {time} · {from} → {to} · {duration}",

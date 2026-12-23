@@ -35,7 +35,6 @@ const els = {
   closeButton: $("close-dialog"),
   form: $("city-form"),
   cityInput: $("city-input"),
-  searchButton: $("search-button"),
   locateButton: $("locate-button"),
   status: $("status"),
   choices: $("choices"),
@@ -51,7 +50,7 @@ let orbit = null;
 let scene = null; // set only once the scene is ready, so UI code can call it freely
 let sceneStarted = false;
 let observer = null;
-let searching = false;
+let latestRequest = 0; // a slow answer is ignored once a newer search or location request started
 let statusKey = null;
 const result = { city: null, passes: [], computedAt: null };
 
@@ -122,6 +121,7 @@ function setObserver(point) {
 }
 
 function showCity(city, persist) {
+  latestRequest += 1;
   if (persist) saveCity(city);
   setStatus(null);
   els.choices.replaceChildren();
@@ -135,6 +135,7 @@ function showCity(city, persist) {
     days: PASS_DAYS,
   });
   renderResult();
+  els.resultCity.focus();
 }
 
 function showChoices(cities) {
@@ -154,10 +155,10 @@ function showChoices(cities) {
 async function onSearch(event) {
   event.preventDefault();
   const name = els.cityInput.value.trim();
-  if (!name || searching) return;
+  if (!name) return;
 
-  searching = true;
-  els.searchButton.disabled = true;
+  const request = ++latestRequest;
+  els.cityInput.blur(); // hides the phone keyboard, which would cover the results
   els.choices.replaceChildren();
   result.city = null;
   renderResult();
@@ -167,12 +168,10 @@ async function onSearch(event) {
   try {
     cities = await searchCities(name, getLanguage());
   } catch {
-    setStatus("searchError");
+    if (request === latestRequest) setStatus("searchError");
     return;
-  } finally {
-    searching = false;
-    els.searchButton.disabled = false;
   }
+  if (request !== latestRequest) return;
 
   if (cities.length === 0) setStatus("cityNotFound");
   else if (cities.length === 1) showCity(cities[0], true);
@@ -188,6 +187,7 @@ function getPosition() {
 }
 
 async function onLocate() {
+  const request = ++latestRequest;
   els.choices.replaceChildren();
   setStatus("locating");
 
@@ -195,10 +195,13 @@ async function onLocate() {
   try {
     position = await getPosition();
   } catch (error) {
-    const denied = error.code === error.PERMISSION_DENIED;
+    if (request !== latestRequest) return;
+    const denied = error.code === 1; // PERMISSION_DENIED
     setStatus(denied ? "locationDenied" : "locationUnavailable");
     return;
   }
+
+  if (request !== latestRequest) return;
 
   // Not saved: only a city the user chose by name is remembered.
   showCity(
@@ -213,6 +216,9 @@ async function onLocate() {
 }
 
 function openDialog() {
+  els.cityInput.value = "";
+  setStatus(null);
+  els.choices.replaceChildren();
   els.dialog.showModal();
   const city = result.city ?? loadSavedCity();
   if (city) showCity(city, false);
@@ -233,6 +239,7 @@ async function startScene() {
 }
 
 async function start() {
+  els.retryButton.disabled = true;
   renderReadout();
   try {
     const tle = await loadTle();
@@ -241,8 +248,9 @@ async function start() {
   } catch {
     els.readout.hidden = true;
     els.tleError.hidden = false;
-    els.retryButton.focus();
     return;
+  } finally {
+    els.retryButton.disabled = false;
   }
   els.readout.hidden = false;
   els.tleError.hidden = true;
@@ -262,7 +270,8 @@ function wireEvents() {
   els.openButton.addEventListener("click", openDialog);
   els.closeButton.addEventListener("click", () => els.dialog.close());
   // The sheet fills the whole dialog, so a click on the dialog itself is a click on the backdrop.
-  els.dialog.addEventListener("click", (event) => {
+  // Listening to the press, not the click, lets a text selection end outside the sheet.
+  els.dialog.addEventListener("pointerdown", (event) => {
     if (event.target === els.dialog) els.dialog.close();
   });
   els.form.addEventListener("submit", onSearch);

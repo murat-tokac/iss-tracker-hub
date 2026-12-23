@@ -428,3 +428,7 @@ button {
     animation: none;
   }
 }
+
+.result-city:focus {
+  outline: none;
+}
