@@ -27,11 +27,14 @@ import { applyTheme, loadTheme } from "./theme.js";
 import { loadTle } from "./tle.js";
 
 const PASS_DAYS = 5;
+const SAME_PASS_MS = 60_000; // start times closer than this belong to the same pass
 const MAX_PASSES = 5;
 const TICK_MS = 1000;
 const SIGHT_REACH = 5; // degrees away from a sight before its text goes
 const FAST_TICK_MS = 100; // the distance counter should visibly run
 const GEOLOCATION_TIMEOUT_MS = 15_000;
+const ORBIT_REFRESH_MS = 6 * 3_600_000;
+const ORBIT_RETRY_MS = 3_600_000;
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -95,6 +98,7 @@ let sight = null; // the place the visitor was flown to
 const seenSights = [];
 let arrivedAt = null; // when the position first appeared
 let orbit = null;
+let refreshOrbitAt = Infinity;
 let scene = null; // set only once the scene is ready, so UI code can call it freely
 let sceneStarted = false;
 let observer = null;
@@ -190,12 +194,13 @@ function findNextPass({ lat, lon }) {
 function renderOpenButton() {
   const now = new Date();
   if (home?.pass && now > home.pass.end.time) home.pass = findNextPass(home.city);
-  setText(
-    els.openButton,
-    home?.pass
-      ? t("cityCountdown", { city: home.name, countdown: describeCountdown(home.pass, now) })
-      : t("openPasses"),
-  );
+  setText(els.openButton, openButtonText(now));
+}
+
+function openButtonText(now) {
+  if (!home?.pass) return t("openPasses");
+  if (now >= home.pass.start.time) return t("cityNow", { city: home.name });
+  return t("cityCountdown", { city: home.name, countdown: describeCountdown(home.pass, now) });
 }
 
 // Whole kilometres since the visitor arrived, or since the replay began.
@@ -280,9 +285,20 @@ function toggleSound() {
 function renderCountdown() {
   if (!els.dialog.open || !result.city || result.passes.length === 0) return;
   const now = new Date();
-  // Once a pass is over, the next one takes its place.
-  if (now > result.passes[0].end.time) showCity(result.city, false);
+  const [first] = result.passes;
+  const { timeZone } = result.city;
+  // Once a pass is over the next one takes its place, and at midnight "tomorrow" becomes "today".
+  const over = now > first.end.time;
+  if (over || passDay(first, timeZone, now) !== passDay(first, timeZone, result.computedAt)) refreshPasses();
   else setText(els.countdown, describeCountdown(result.passes[result.selected], now));
+}
+
+// Runs by itself while the visitor may be typing or reading, so it keeps the chosen pass and the focus.
+function refreshPasses() {
+  const chosen = result.passes[result.selected].start.time;
+  computePasses(result.city);
+  const index = result.passes.findIndex(({ start }) => Math.abs(start.time - chosen) < SAME_PASS_MS);
+  selectPass(Math.max(index, 0));
 }
 
 function setStatus(key) {
@@ -319,6 +335,7 @@ function passRow(pass, index) {
   button.setAttribute("aria-pressed", String(index === selected));
   button.addEventListener("click", () => {
     selectPass(index);
+    sound.whoosh();
     els.morePasses.children[index].firstElementChild.focus({ preventScroll: true });
   });
   item.append(button);
@@ -332,7 +349,6 @@ function selectPass(index) {
   result.track = passes.length > 0 ? passTrack(orbit, city, passes[index]) : null;
   renderResult();
   scene?.showPass(city, result.track, cityLabel(city));
-  sound.whoosh();
 }
 
 function cityLabel(city) {
@@ -368,6 +384,15 @@ function setObserver(point) {
   scene?.setObserver(point);
 }
 
+function computePasses(city) {
+  result.city = city;
+  result.computedAt = new Date();
+  result.passes = findVisiblePasses(orbit, { lat: city.lat, lon: city.lon }, {
+    from: result.computedAt,
+    days: PASS_DAYS,
+  });
+}
+
 function showCity(city, persist) {
   latestRequest += 1;
   if (persist) saveCity(city);
@@ -375,14 +400,9 @@ function showCity(city, persist) {
   els.choices.replaceChildren();
   setObserver({ lat: city.lat, lon: city.lon });
 
-  const computedAt = new Date();
-  result.city = city;
-  result.computedAt = computedAt;
-  result.passes = findVisiblePasses(orbit, { lat: city.lat, lon: city.lon }, {
-    from: computedAt,
-    days: PASS_DAYS,
-  });
+  computePasses(city);
   selectPass(0);
+  sound.whoosh();
   if (persist) updateHome(city);
   els.resultCity.focus({ preventScroll: true });
 }
@@ -492,22 +512,39 @@ async function startScene() {
   if (els.dialog.open && result.city) scene.showPass(result.city, result.track, cityLabel(result.city));
 }
 
+function noteOrbitAge(stale) {
+  els.staleNote.hidden = !stale;
+  refreshOrbitAt = Date.now() + (stale ? ORBIT_RETRY_MS : ORBIT_REFRESH_MS);
+}
+
+// A page left open for days would otherwise keep flying on its first, ageing orbit data.
+async function refreshOrbit() {
+  if (Date.now() < refreshOrbitAt) return;
+  refreshOrbitAt = Infinity; // one request at a time
+  try {
+    const tle = await loadTle();
+    orbit.update(tle);
+    noteOrbitAge(tle.stale);
+  } catch {
+    noteOrbitAge(true); // the old data still works, only less exactly
+  }
+  upcoming = null;
+  updateHome(home?.city ?? null);
+}
+
 async function start() {
-  els.retryButton.disabled = true;
+  els.tleError.hidden = true;
+  els.readout.hidden = false;
   renderReadout();
   try {
     const tle = await loadTle();
     orbit = createOrbit(tle);
-    els.staleNote.hidden = !tle.stale;
+    noteOrbitAge(tle.stale);
   } catch {
     els.readout.hidden = true;
     els.tleError.hidden = false;
     return;
-  } finally {
-    els.retryButton.disabled = false;
   }
-  els.readout.hidden = false;
-  els.tleError.hidden = true;
   els.buttons.hidden = false;
   arrivedAt ??= performance.now();
   updateHome(loadSavedCity());
@@ -569,6 +606,7 @@ setInterval(() => {
   renderNextPlace();
   renderOpenButton();
   renderCountdown();
+  refreshOrbit();
   if (scene) sound.setNight(1 - scene.sunlight());
 }, TICK_MS);
 setInterval(renderCounter, FAST_TICK_MS);

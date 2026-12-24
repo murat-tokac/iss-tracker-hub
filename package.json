@@ -1,6 +1,6 @@
 {
   "name": "iss-tracker-hub",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "A real-time 3D view of the International Space Station, with visible pass times for your city",
   "author": "murat-tokac",
   "license": "MIT",
