@@ -77,7 +77,10 @@ const STRINGS = {
     yesterday: "Dün",
     nextPass:
       "{duration} boyunca {from} {to} doğru geçecek. En yüksek noktası ufuktan {elevation}° yukarıda.",
-    passRow: "{day} {time} · {from} → {to} · {duration}",
+    passRoute: "{from} → {to} · {duration}",
+    qualityWeak: "Zayıf geçiş",
+    qualityGood: "İyi geçiş",
+    qualityGreat: "Çok iyi geçiş",
     minuteOne: "{n} dakika",
     minuteOther: "{n} dakika",
     minutesShort: "{n} dk",
@@ -157,7 +160,10 @@ const STRINGS = {
     yesterday: "Yesterday",
     nextPass:
       "It crosses from {from} to {to} in {duration}. At its highest it is {elevation}° above the horizon.",
-    passRow: "{day} {time} · {from} → {to} · {duration}",
+    passRoute: "{from} → {to} · {duration}",
+    qualityWeak: "Weak pass",
+    qualityGood: "Good pass",
+    qualityGreat: "Very good pass",
     minuteOne: "{n} minute",
     minuteOther: "{n} minutes",
     minutesShort: "{n} min",

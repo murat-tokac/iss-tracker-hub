@@ -1,4 +1,5 @@
 import { compass, getLanguage, t } from "./i18n.js";
+import { passMinutes } from "./pass-quality.js";
 
 const STORAGE_KEY = "city";
 const SEARCH_URL = "https://geocoding-api.open-meteo.com/v1/search";
@@ -123,10 +124,6 @@ export function formatTime(date, timeZone) {
   return `${partValue(parts, "hour")}.${partValue(parts, "minute")}`;
 }
 
-function passMinutes(pass) {
-  return Math.max(1, Math.round((pass.end.time - pass.start.time) / MS_PER_MINUTE));
-}
-
 export function describeNextPass(pass) {
   const minutes = passMinutes(pass);
   return t("nextPass", {
@@ -159,10 +156,8 @@ export function describeCountdown(pass, now) {
   return t("startsIn", { duration: parts.join(" ") });
 }
 
-export function describePassRow(pass, timeZone, now) {
-  return t("passRow", {
-    day: dayLabel(pass.start.time, timeZone, now),
-    time: formatTime(pass.start.time, timeZone),
+export function describePassRoute(pass) {
+  return t("passRoute", {
     from: compass(pass.start.azimuth, "name"),
     to: compass(pass.end.azimuth, "name"),
     duration: t("minutesShort", { n: passMinutes(pass) }),

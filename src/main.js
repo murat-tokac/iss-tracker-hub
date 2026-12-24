@@ -5,11 +5,12 @@ import { createClock, REVOLUTION_MS } from "./clock.js";
 import { applyTranslations, compassNames, formatNumber, getLanguage, initLanguage, setLanguage, t } from "./i18n.js";
 import { findNextPlace } from "./next-place.js";
 import { createOrbit, findVisiblePasses, passTrack, sunPosition } from "./orbit.js";
+import { passQuality } from "./pass-quality.js";
 import {
   browserTimeZone,
   describeCountdown,
   describeNextPass,
-  describePassRow,
+  describePassRoute,
   formatTime,
   loadSavedCity,
   passDay,
@@ -33,6 +34,7 @@ const MAX_PASSES = 5;
 const TICK_MS = 1000;
 const SIGHT_REACH = 5; // degrees away from a sight before its text goes
 const FAST_TICK_MS = 100; // the distance counter should visibly run
+const QUALITY_KEYS = { weak: "qualityWeak", good: "qualityGood", great: "qualityGreat" };
 const GEOLOCATION_TIMEOUT_MS = 15_000;
 const ORBIT_REFRESH_MS = 6 * 3_600_000;
 const ORBIT_RETRY_MS = 3_600_000;
@@ -78,6 +80,7 @@ const els = {
   nextDay: $("next-day"),
   nextTime: $("next-time"),
   countdown: $("countdown"),
+  verdict: $("verdict"),
   sky: $("sky"),
   calendarButton: $("calendar-button"),
   morePasses: $("more-passes"),
@@ -322,9 +325,22 @@ function renderResult() {
   els.nextDay.textContent = passDay(pass, city.timeZone, computedAt);
   els.nextTime.textContent = passTime(pass, city.timeZone);
   els.nextPass.textContent = describeNextPass(pass);
+  els.verdict.replaceChildren(qualityBadge(pass));
   els.sky.replaceChildren(createSkyView(result.track, compassNames()));
   renderCountdown();
   els.morePasses.replaceChildren(...passes.slice(0, MAX_PASSES).map(passRow));
+}
+
+function qualityBadge(pass) {
+  const quality = passQuality(pass);
+  return textSpan(`quality ${quality}`, t(QUALITY_KEYS[quality]));
+}
+
+function textSpan(className, text) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
 }
 
 function passRow(pass, index) {
@@ -332,7 +348,12 @@ function passRow(pass, index) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = describePassRow(pass, city.timeZone, computedAt);
+  const when = `${passDay(pass, city.timeZone, computedAt)} ${passTime(pass, city.timeZone)}`;
+  // The spaces keep the parts apart for screen readers.
+  button.append(
+    textSpan("row-when", when), " ", qualityBadge(pass), " ",
+    textSpan("row-route", describePassRoute(pass)),
+  );
   button.setAttribute("aria-pressed", String(index === selected));
   button.addEventListener("click", () => {
     selectPass(index);
