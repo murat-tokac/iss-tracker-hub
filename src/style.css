@@ -621,6 +621,10 @@ body:has(.sheet-dialog[open]) .views {
   margin: 0 0 1rem;
 }
 
+.sky-note {
+  font-size: 0.9375rem;
+}
+
 .quality {
   padding: 0.0625rem 0.5625rem;
   border: 1px solid var(--field-line);
@@ -668,10 +672,16 @@ body:has(.sheet-dialog[open]) .views {
   text-align: left;
 }
 
-.row-route {
+.row-route,
+.row-sky {
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: 400;
+}
+
+.more .quality,
+.row-sky {
+  justify-self: end;
 }
 
 .more button:hover,

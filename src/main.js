@@ -27,6 +27,7 @@ import { createSound } from "./sound.js";
 import { createStationPanel } from "./station-panel.js";
 import { applyTheme, loadTheme } from "./theme.js";
 import { loadTle } from "./tle.js";
+import { loadClouds, skyAt } from "./weather.js";
 
 const PASS_DAYS = 5;
 const SAME_PASS_MS = 60_000; // start times closer than this belong to the same pass
@@ -35,6 +36,7 @@ const TICK_MS = 1000;
 const SIGHT_REACH = 5; // degrees away from a sight before its text goes
 const FAST_TICK_MS = 100; // the distance counter should visibly run
 const QUALITY_KEYS = { weak: "qualityWeak", good: "qualityGood", great: "qualityGreat" };
+const SKY_KEYS = { clear: "skyClear", partly: "skyPartly", overcast: "skyOvercast" };
 const GEOLOCATION_TIMEOUT_MS = 15_000;
 const ORBIT_REFRESH_MS = 6 * 3_600_000;
 const ORBIT_RETRY_MS = 3_600_000;
@@ -108,7 +110,7 @@ let sceneStarted = false;
 let observer = null;
 let latestRequest = 0; // a slow answer is ignored once a newer search or location request started
 let statusKey = null;
-const result = { city: null, passes: [], track: null, selected: 0, computedAt: null };
+const result = { city: null, passes: [], track: null, selected: 0, computedAt: null, clouds: null };
 let upcoming = null; // the next country or sea on the way
 let home = null; // the saved city and its next pass, shown on the main button
 
@@ -303,6 +305,7 @@ function refreshPasses() {
   computePasses(result.city);
   const index = result.passes.findIndex(({ start }) => Math.abs(start.time - chosen) < SAME_PASS_MS);
   selectPass(Math.max(index, 0));
+  updateClouds();
 }
 
 function setStatus(key) {
@@ -325,10 +328,38 @@ function renderResult() {
   els.nextDay.textContent = passDay(pass, city.timeZone, computedAt);
   els.nextTime.textContent = passTime(pass, city.timeZone);
   els.nextPass.textContent = describeNextPass(pass);
-  els.verdict.replaceChildren(qualityBadge(pass));
+  els.verdict.replaceChildren(qualityBadge(pass), textSpan("sky-note", ""));
   els.sky.replaceChildren(createSkyView(result.track, compassNames()));
   renderCountdown();
   els.morePasses.replaceChildren(...passes.slice(0, MAX_PASSES).map(passRow));
+  renderSky();
+}
+
+// Fills in the forecast without rebuilding the list, because it arrives later than the passes.
+function renderSky() {
+  const { passes, selected, clouds } = result;
+  const skyOf = (pass) => {
+    const sky = skyAt(clouds, pass.start.time);
+    return sky ? t(SKY_KEYS[sky]) : "";
+  };
+  const sky = skyOf(passes[selected]);
+  els.verdict.lastElementChild.textContent = sky && t("forecast", { sky: sky.toLocaleLowerCase(getLanguage()) });
+  els.morePasses.querySelectorAll(".row-sky").forEach((note, index) => {
+    note.textContent = skyOf(passes[index]);
+  });
+}
+
+// The passes are already on screen; without an answer the page just does not mention the sky.
+async function updateClouds() {
+  const { city } = result;
+  try {
+    const clouds = await loadClouds(city);
+    if (result.city !== city) return;
+    result.clouds = clouds;
+  } catch {
+    return;
+  }
+  if (result.passes.length > 0) renderSky();
 }
 
 function qualityBadge(pass) {
@@ -352,7 +383,7 @@ function passRow(pass, index) {
   // The spaces keep the parts apart for screen readers.
   button.append(
     textSpan("row-when", when), " ", qualityBadge(pass), " ",
-    textSpan("row-route", describePassRoute(pass)),
+    textSpan("row-route", describePassRoute(pass)), " ", textSpan("row-sky", ""),
   );
   button.setAttribute("aria-pressed", String(index === selected));
   button.addEventListener("click", () => {
@@ -422,8 +453,10 @@ function showCity(city, persist) {
   els.choices.replaceChildren();
   setObserver({ lat: city.lat, lon: city.lon });
 
+  result.clouds = null;
   computePasses(city);
   selectPass(0);
+  updateClouds();
   sound.whoosh();
   if (persist) updateHome(city);
   els.resultCity.focus({ preventScroll: true });
