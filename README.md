@@ -1,5 +1,6 @@
 # ISS Tracker
 
+[![Tests](https://github.com/murat-tokac/iss-tracker-hub/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/murat-tokac/iss-tracker-hub/actions/workflows/test.yml)
 [![Deploy](https://github.com/murat-tokac/iss-tracker-hub/actions/workflows/deploy.yml/badge.svg)](https://github.com/murat-tokac/iss-tracker-hub/actions/workflows/deploy.yml)
 
 Fly along with the International Space Station, live, in the browser.
