@@ -5,6 +5,19 @@ All notable changes to ISS Tracker Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - Unreleased
+
+### Added
+- Passes are labelled weak, good or very good, from their height and length.
+- The cloud forecast at the time of each pass, from Open-Meteo.
+- The chosen city is kept in the address, so a link opens the same city.
+- Lint, tests and build run on every push and pull request.
+
+### Fixed
+- The station is no longer cut off at the edge of a phone screen or hidden behind an open panel.
+- The city search shows only towns and cities, not mountains or airports.
+- A failed service worker registration is caught.
+
 ## [2.2.1] - 2026-12-24
 
 ### Fixed

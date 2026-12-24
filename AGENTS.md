@@ -28,16 +28,16 @@ Branches build on each other in this order, because most of them share files. Me
 
 | # | Item | Owner | Branch | Files | Status |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Rules and work list | Claude | `chore/agents-md` | `AGENTS.md` | in progress |
-| A1 | Catch a failed service worker registration | Claude | `fix/sw-register` | `public/registerSW.js` | planned |
-| A2 | City search shows only towns and cities | Claude | `fix/city-search` | `src/passes.js` | planned |
-| A3 | Keep the station inside the visible area | Claude | `fix/framing` | `src/scene/camera-rig.js`, `src/scene.js`, `src/main.js` | planned |
-| B1 | Pass quality: weak, good, very good | Claude | `feat/pass-quality` | `src/pass-quality.js`, `src/passes.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | planned |
-| B2 | Cloud forecast at pass time | Claude | `feat/pass-weather` | `src/weather.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | planned |
-| B3 | Chosen city in the address | Claude | `feat/share-link` | `src/city-link.js`, `src/main.js` | planned |
-| C2 | Tests on every push and pull request | Claude | `ci/tests` | `.github/workflows/test.yml`, `README.md` | planned |
-| C1 | README: architecture and technical decisions | Claude | `docs/readme` | `README.md` | planned |
-| C3 | Release notes draft | Claude | `docs/release-notes` | `CHANGELOG.md`, `docs/releases/`, `package.json` | planned |
+| 0 | Rules and work list | Claude | `chore/agents-md` | `AGENTS.md` | ready for review, not merged |
+| A1 | Catch a failed service worker registration | Claude | `fix/sw-register` | `public/registerSW.js` | ready for review, not merged |
+| A2 | City search shows only towns and cities | Claude | `fix/city-search` | `src/passes.js` | ready for review, not merged |
+| A3 | Keep the station inside the visible area | Claude | `fix/framing` | `src/scene/camera-rig.js`, `src/scene.js`, `src/main.js` | ready for review, not merged |
+| B1 | Pass quality: weak, good, very good | Claude | `feat/pass-quality` | `src/pass-quality.js`, `src/passes.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | ready for review, not merged |
+| B2 | Cloud forecast at pass time | Claude | `feat/pass-weather` | `src/weather.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | ready for review, not merged |
+| B3 | Chosen city in the address | Claude | `feat/share-link` | `src/city-link.js`, `src/main.js` | ready for review, not merged |
+| C2 | Tests on every push and pull request | Claude | `ci/tests` | `.github/workflows/test.yml`, `README.md` | ready for review, not merged |
+| C1 | README: architecture and technical decisions | Claude | `docs/readme` | `README.md` | ready for review, not merged |
+| C3 | Release notes draft | Claude | `docs/release-notes` | `CHANGELOG.md`, `docs/releases/`, `package.json` | ready for review, not merged |
 | G1 | Review of A1 to B3, findings only | Gemini (proposed) | none | none | open |
 | G2 | Short GIF of the page for the README | Gemini (proposed) | `docs/readme-gif` | `docs/demo.gif`, `README.md` | open, after C1 |
 
