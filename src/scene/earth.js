@@ -81,7 +81,7 @@ const fragmentShader = /* glsl */ `
 
   float cloudAt(vec2 uv) {
     // The map is made from heat pictures, where cold winter ground looks like thin cloud.
-    return pow(smoothstep(0.3, 1.0, texture2D(cloudMap, uv).r), 1.4) * cloudAmount;
+    return pow(smoothstep(0.3, 1.0, texture2D(cloudMap, uv).r), 1.4);
   }
 
   void main() {
@@ -115,19 +115,21 @@ const fragmentShader = /* glsl */ `
     vec3 ground = photo * mix(1.3, 0.8, water) + vec3(0.006, 0.032, 0.075) * water;
 
     // The satellite photo is soft up close; fine noise breaks up the cloud edges.
-    float cloud = cloudAt(vUv);
+    // Faded only after that, or solid cloud would turn half clear and pick up speckles.
+    float cover = cloudAt(vUv);
+    float cloud = cover;
     float detail = noise(vWorldPosition * 130.0) * 0.6 + noise(vWorldPosition * 310.0) * 0.4 - 0.5;
     float nearby = 1.0 - smoothstep(1.2, 2.6, length(toCamera));
-    cloud = clamp(cloud + detail * 1.5 * cloud * (1.0 - cloud) * nearby, 0.0, 1.0);
+    cloud = clamp(cloud + detail * 1.5 * cloud * (1.0 - cloud) * nearby, 0.0, 1.0) * cloudAmount;
 
     // Clouds shade the ground on the side away from the Sun.
     vec3 east = normalize(vec3(vWorldPosition.z, 0.0, -vWorldPosition.x) + 1e-5);
     vec3 north = cross(normal, east);
     vec2 toSun = vec2(-dot(sunDirection, east) * 0.5, dot(sunDirection, north));
     float sunward = cloudAt(vUv + toSun * 0.0016);
-    float shadow = sunward * (1.0 - cloud);
+    float shadow = sunward * cloudAmount * (1.0 - cloud);
     // Thicker cloud on the sunny side throws shade, which gives the tops some relief.
-    float relief = clamp(1.0 + (cloudAt(vUv) - sunward) * 1.6 + detail * 0.35 * nearby, 0.45, 1.25);
+    float relief = clamp(1.0 + (cover - sunward) * 1.6 + detail * 0.35 * nearby, 0.45, 1.25);
 
     vec3 surfaceNormal = bumpedNormal(normal, texture2D(heightMap, vUv).r * bumpScale * (1.0 - close));
     float diffuse = max(dot(surfaceNormal, sunDirection), 0.0);

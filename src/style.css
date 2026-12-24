@@ -101,6 +101,7 @@ button {
     max(var(--gap-x), env(safe-area-inset-left));
   background: linear-gradient(to bottom, rgb(var(--shade) / 0.6), rgb(var(--shade) / 0));
   pointer-events: none;
+  transition: opacity 0.35s;
   text-shadow: 0 1px 8px rgb(var(--shade) / 0.6);
 }
 
@@ -465,6 +466,8 @@ button {
   background: none;
 }
 
+/* The top bar cannot be used while a sheet is open, and its text would lie on the Earth. */
+body:has(.sheet-dialog[open]) .topbar,
 body:has(#passes-dialog[open]) .stage,
 body:has(.sheet-dialog[open]) .views {
   opacity: 0;
@@ -535,6 +538,11 @@ body:has(.sheet-dialog[open]) .views {
   background: none;
   border: 0;
   font-size: 1rem;
+}
+
+.field input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
 }
 
 .field input:focus-visible {

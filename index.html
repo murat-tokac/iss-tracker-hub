@@ -12,6 +12,12 @@
 
   <meta name="theme-color" content="#05070d" />
   <meta name="color-scheme" content="dark" />
+  <script>
+    // Before the first paint, so the light theme does not start with a dark flash.
+    try {
+      if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
+    } catch { /* storage can be blocked */ }
+  </script>
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -101,7 +107,7 @@
           <button type="button" id="locate-button" class="text-button" data-i18n="useLocation"></button>
         </div>
         <div class="field">
-          <input id="city-input" name="city" type="search" required minlength="2" maxlength="80"
+          <input id="city-input" name="city" type="search" data-i18n-attr="placeholder:cityExample" required minlength="2" maxlength="80"
             autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" />
           <button type="submit" id="search-button" class="text-button" data-i18n="search"></button>
         </div>

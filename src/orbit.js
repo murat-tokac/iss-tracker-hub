@@ -20,7 +20,7 @@ const MIN_ELEVATION = 10;
 const MAX_SUN_ELEVATION = -6;
 
 export function createOrbit({ line1, line2 }) {
-  const satrec = twoline2satrec(line1, line2);
+  let satrec = twoline2satrec(line1, line2);
 
   function stateAt(date) {
     const state = propagate(satrec, date);
@@ -40,6 +40,10 @@ export function createOrbit({ line1, line2 }) {
       };
     },
     positionEci: (date) => stateAt(date).position,
+    // Newer orbit data, for a page that stays open for hours.
+    update(tle) {
+      satrec = twoline2satrec(tle.line1, tle.line2);
+    },
   };
 }
 

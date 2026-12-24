@@ -80,6 +80,16 @@ test("the Sun is over the right latitude at solstice and equinox", () => {
   assertNear(sunPosition(new Date("2026-03-20T14:46:00Z")).lat, 0, 0.05, "March");
 });
 
+test("newer orbit data moves the station without a new orbit object", () => {
+  const live = createOrbit(parseTle(TLE));
+  const date = new Date("2026-12-24T12:00:00Z");
+  const before = live.at(date);
+  // The same orbit with the station a quarter of a turn further along.
+  const line2 = parseTle(TLE).line2.replace("201.1202", "291.1202");
+  live.update({ line1: parseTle(TLE).line1, line2 });
+  assert.ok(Math.abs(live.at(date).lat - before.lat) + Math.abs(live.at(date).lon - before.lon) > 20);
+});
+
 test("bad orbit data is rejected", () => {
   assert.throws(() => parseTle("No GP data found"));
   assert.throws(() => parseTle(TLE.slice(0, 100)));

@@ -5,6 +5,19 @@ All notable changes to ISS Tracker Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-24
+
+### Fixed
+- The orbit data renews itself while the page stays open, instead of ageing until a reload.
+- When a pass ends with the panel open, the chosen pass, a search in progress and the keyboard focus are kept. The day names also change at midnight.
+- Clouds no longer turn speckled when they fade behind a city or up close.
+- With a panel open, the top bar no longer lies unreadable on the Earth in the light theme.
+- The light theme no longer starts with a dark flash.
+- "Try again" shows that it is loading.
+
+### Changed
+- The main button says that its countdown is for a pass, and the city field shows an example.
+
 ## [2.2.0] - 2026-12-24
 
 ### Added
