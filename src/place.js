@@ -406,3 +406,10 @@ export function describePlace(lat, lon) {
 
   return describeWater(normLon, clampedLat);
 }
+
+const TAKES_THE = /\b(Sea|Ocean|Gulf|Bay|Channel|Strait|States|Kingdom|Emirates|Republic|Congo|Netherlands|Philippines|Bahamas|Islands|Territories)\b/;
+
+// "Over the Red Sea", but "Over Sudan".
+export function withArticle(name) {
+  return TAKES_THE.test(name) && !/^The /i.test(name) ? `the ${name}` : name;
+}

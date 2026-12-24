@@ -31,6 +31,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform vec3 sunDirection;
   uniform float outerRadius;
+  uniform float strength;
   varying vec3 vWorldPosition;
 
   ${airColorGlsl}
@@ -54,7 +55,7 @@ const fragmentShader = /* glsl */ `
     float line = exp(-pow((height - 0.42) / 0.09, 2.0));
     color += vec3(0.018, 0.03, 0.02) * line * (1.0 - smoothstep(-0.25, 0.05, sunAngle));
 
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(color * strength, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -65,6 +66,7 @@ const fragmentShader = /* glsl */ `
 export function createAtmosphere(sunDirection) {
   const material = new ShaderMaterial({
     uniforms: {
+      strength: { value: 1 },
       sunDirection: { value: sunDirection },
       outerRadius: { value: OUTER_RADIUS },
     },
@@ -75,5 +77,5 @@ export function createAtmosphere(sunDirection) {
     transparent: true,
     depthWrite: false,
   });
-  return { object: new Mesh(new SphereGeometry(OUTER_RADIUS, 192, 96), material) };
+  return { object: new Mesh(new SphereGeometry(OUTER_RADIUS, 192, 96), material), setStrength: (value) => (material.uniforms.strength.value = value) };
 }
