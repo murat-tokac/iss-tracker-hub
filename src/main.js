@@ -19,6 +19,7 @@ import {
 } from "./passes.js";
 import { describePlace, withArticle } from "./place.js";
 import { createScene } from "./scene.js";
+import { coveredBy } from "./scene/framing.js";
 import { createSkyView } from "./sky-view.js";
 import { pickSight } from "./sights.js";
 import { createSound } from "./sound.js";
@@ -495,12 +496,20 @@ function openDialog() {
   else els.cityInput.focus();
 }
 
+// Tells the camera which part of the screen is hidden behind an open panel.
+function updateCovered() {
+  const open = [els.dialog, els.stationDialog].find((dialog) => dialog.open);
+  const panel = open && { width: open.offsetWidth, height: open.offsetHeight };
+  scene?.setCovered(coveredBy(panel, { width: innerWidth, height: innerHeight }));
+}
+
 async function startScene() {
   sceneStarted = true;
   const created = createScene(els.scene, { orbit, sunPosition, clock, onFree });
   try {
     await created.ready;
     scene = created;
+    updateCovered();
     els.views.hidden = false;
     renderTheme();
   } catch {
@@ -590,6 +599,9 @@ function wireEvents() {
       if (event.target === dialog) dialog.close();
     });
   }
+  // Fires when a panel opens, closes or changes its height.
+  const panelSize = new ResizeObserver(updateCovered);
+  for (const dialog of [els.dialog, els.stationDialog]) panelSize.observe(dialog);
   els.calendarButton.addEventListener("click", addToCalendar);
   els.form.addEventListener("submit", onSearch);
   els.locateButton.addEventListener("click", onLocate);
