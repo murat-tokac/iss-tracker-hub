@@ -5,6 +5,25 @@ All notable changes to ISS Tracker Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-24
+
+### Added
+- Sharp satellite pictures of the area in view, day and night, loaded from NASA GIBS while flying.
+- Three views: behind the station, out of its window, and the whole globe.
+- Free exploring: drag or zoom to let go of the station and go down to the ground, then return with one button.
+- "Explore": flies to one of 17 famous places that is in daylight now, with a sentence about it. While exploring, the title names the place in view.
+- Arrow keys move the view, + and - zoom, Escape goes back to the station.
+- NASA's two official live streams from the station, and facts about it with their source.
+- Quiet generated sound, off until turned on. A bell rings when the station reaches a new country.
+- Light theme, remembered on the device.
+
+### Changed
+- Thin cloud is drawn more lightly, because cold winter ground looked like cloud.
+
+### Fixed
+- English place names take "the" where they should.
+- The time to the next country is exact to the second instead of up to ten seconds late.
+
 ## [2.1.0] - 2026-12-24
 
 ### Added
@@ -12,7 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Watch its last orbit": the last 92 minutes in 45 seconds, ending at the live position.
 - A live counter of the distance flown since the visitor arrived.
 - Choosing a city flies the camera there and draws the next pass above it, with a countdown and a drawing of where to look in the sky.
-
 - The next country or sea on the way, and the countdown to the saved city's next pass on the main button.
 - Every listed pass can be picked and drawn in the sky, or added to a calendar with a reminder.
 - Drawing resolution drops on slow devices, and fast screens no longer render more frames than needed.

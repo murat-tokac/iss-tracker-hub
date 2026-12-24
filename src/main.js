@@ -17,14 +17,19 @@ import {
   saveCity,
   searchCities,
 } from "./passes.js";
-import { describePlace } from "./place.js";
+import { describePlace, withArticle } from "./place.js";
 import { createScene } from "./scene.js";
 import { createSkyView } from "./sky-view.js";
+import { pickSight } from "./sights.js";
+import { createSound } from "./sound.js";
+import { createStationPanel } from "./station-panel.js";
+import { applyTheme, loadTheme } from "./theme.js";
 import { loadTle } from "./tle.js";
 
 const PASS_DAYS = 5;
 const MAX_PASSES = 5;
 const TICK_MS = 1000;
+const SIGHT_REACH = 5; // degrees away from a sight before its text goes
 const FAST_TICK_MS = 100; // the distance counter should visibly run
 const GEOLOCATION_TIMEOUT_MS = 15_000;
 
@@ -44,6 +49,15 @@ const els = {
   openButton: $("open-passes"),
   staleNote: $("stale-note"),
   webglNote: $("webgl-note"),
+  views: $("views"),
+  viewButtons: document.querySelectorAll("[data-view]"),
+  exploreButton: $("explore-button"),
+  followButton: $("follow-button"),
+  soundButton: $("sound-button"),
+  themeButton: $("theme-button"),
+  openStation: $("open-station"),
+  stationDialog: $("station-dialog"),
+  closeStation: $("close-station"),
   langButtons: document.querySelectorAll("[data-lang]"),
   dialog: $("passes-dialog"),
   closeButton: $("close-dialog"),
@@ -66,6 +80,19 @@ const els = {
 };
 
 const clock = createClock();
+const sound = createSound();
+const stationPanel = createStationPanel({
+  dialog: els.stationDialog,
+  screen: $("stream-screen"),
+  tabs: $("stream-tabs"),
+  facts: $("facts"),
+  watchLink: $("watch-link"),
+});
+let theme = loadTheme();
+let lastPlace = null;
+let view = "chase";
+let sight = null; // the place the visitor was flown to
+const seenSights = [];
 let arrivedAt = null; // when the position first appeared
 let orbit = null;
 let scene = null; // set only once the scene is ready, so UI code can call it freely
@@ -90,7 +117,16 @@ function renderReadout() {
   }
   const now = clock.now();
   const sample = orbit.at(now);
-  const place = describePlace(sample.lat, sample.lon)[getLanguage()];
+  const place = nameOf(sample);
+  if (lastPlace && lastPlace !== place && !clock.replaying) sound.arrive();
+  lastPlace = place;
+  const spot = clock.replaying ? null : scene?.lookingAt();
+  els.nextPlace.hidden = Boolean(spot);
+  els.travelled.hidden = Boolean(spot);
+  if (spot) {
+    renderSpot(spot, place);
+    return;
+  }
   setText(els.place, t("overPlace", { place }));
   if (clock.replaying) {
     setText(els.motion, t("replayMotion", { time: formatTime(now, browserTimeZone()) }));
@@ -103,6 +139,20 @@ function renderReadout() {
       alt: formatNumber(Math.round(sample.altKm)),
     }),
   );
+}
+
+function nameOf({ lat, lon }) {
+  const names = describePlace(lat, lon);
+  return getLanguage() === "en" ? withArticle(names.en) : names.tr;
+}
+
+// While exploring, the sentence is about the ground in view and not about the station.
+function renderSpot(spot, stationPlace) {
+  const moved = sight && Math.hypot(spot.lat - sight.lat, spot.lon - sight.lon) > SIGHT_REACH;
+  if (moved && !spot.flying) sight = null;
+  const name = sight ? sight[getLanguage()][0] : nameOf(spot);
+  setText(els.place, name.charAt(0).toLocaleUpperCase(getLanguage()) + name.slice(1));
+  setText(els.motion, sight ? sight[getLanguage()][1] : t("stationOver", { place: stationPlace }));
 }
 
 // "6 dakika", or seconds during the last minute.
@@ -178,7 +228,53 @@ function toggleReplay() {
   if (clock.replaying) clock.stop();
   else clock.replay();
   scene?.follow();
+  sound.whoosh();
   renderReplayState();
+}
+
+function chooseView(next) {
+  view = next;
+  sight = null;
+  if (clock.replaying) toggleReplay();
+  scene?.setView(view);
+  sound.whoosh();
+  renderViews(false);
+}
+
+function renderViews(free) {
+  for (const button of els.viewButtons) {
+    button.setAttribute("aria-pressed", String(!free && button.dataset.view === view));
+  }
+  els.exploreButton.setAttribute("aria-pressed", String(free));
+}
+
+function onFree(free) {
+  els.followButton.hidden = !free;
+  if (!free) sight = null;
+  renderViews(free);
+  renderReadout();
+}
+
+function explore() {
+  if (clock.replaying) toggleReplay();
+  sight = pickSight(new Date(), seenSights);
+  if (!sight) return;
+  seenSights.push(sight);
+  view = "chase";
+  scene.explore(sight);
+  sound.whoosh();
+  renderReadout();
+}
+
+function renderTheme() {
+  applyTheme(theme);
+  els.themeButton.setAttribute("aria-pressed", String(theme === "light"));
+  scene?.setTheme(theme === "light");
+}
+
+function toggleSound() {
+  sound.setOn(!sound.on); // `on` changes at once, the fade takes a moment
+  els.soundButton.setAttribute("aria-pressed", String(sound.on));
 }
 
 function renderCountdown() {
@@ -236,6 +332,7 @@ function selectPass(index) {
   result.track = passes.length > 0 ? passTrack(orbit, city, passes[index]) : null;
   renderResult();
   scene?.showPass(city, result.track, cityLabel(city));
+  sound.whoosh();
 }
 
 function cityLabel(city) {
@@ -258,8 +355,10 @@ function renderLanguage() {
   for (const button of els.langButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === getLanguage()));
   }
+  lastPlace = null; // a new language is not a new country
   renderReplayState();
   renderOpenButton();
+  if (els.stationDialog.open) stationPanel.render();
   setStatus(statusKey);
   renderResult();
 }
@@ -378,10 +477,12 @@ function openDialog() {
 
 async function startScene() {
   sceneStarted = true;
-  const created = createScene(els.scene, { orbit, sunPosition, clock });
+  const created = createScene(els.scene, { orbit, sunPosition, clock, onFree });
   try {
     await created.ready;
     scene = created;
+    els.views.hidden = false;
+    renderTheme();
   } catch {
     created.dispose();
     els.webglNote.hidden = false;
@@ -425,13 +526,33 @@ function wireEvents() {
   els.retryButton.addEventListener("click", start);
   els.openButton.addEventListener("click", openDialog);
   els.replayButton.addEventListener("click", toggleReplay);
+  for (const button of els.viewButtons) {
+    button.addEventListener("click", () => chooseView(button.dataset.view));
+  }
+  els.exploreButton.addEventListener("click", explore);
+  els.followButton.addEventListener("click", () => {
+    scene.follow();
+    sound.whoosh();
+  });
+  els.soundButton.addEventListener("click", toggleSound);
+  els.themeButton.addEventListener("click", () => {
+    theme = theme === "light" ? "dark" : "light";
+    renderTheme();
+  });
+  els.openStation.addEventListener("click", stationPanel.open);
+  els.closeStation.addEventListener("click", () => els.stationDialog.close());
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("button")) sound.tap();
+  });
   els.closeButton.addEventListener("click", () => els.dialog.close());
   els.dialog.addEventListener("close", () => scene?.hidePass());
   // The sheet fills the whole dialog, so a click on the dialog itself is a click on the backdrop.
   // Listening to the press, not the click, lets a text selection end outside the sheet.
-  els.dialog.addEventListener("pointerdown", (event) => {
-    if (event.target === els.dialog) els.dialog.close();
-  });
+  for (const dialog of [els.dialog, els.stationDialog]) {
+    dialog.addEventListener("pointerdown", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
   els.calendarButton.addEventListener("click", addToCalendar);
   els.form.addEventListener("submit", onSearch);
   els.locateButton.addEventListener("click", onLocate);
@@ -440,6 +561,7 @@ function wireEvents() {
 initLanguage();
 const savedCity = loadSavedCity();
 if (savedCity) observer = { lat: savedCity.lat, lon: savedCity.lon };
+renderTheme();
 renderLanguage();
 wireEvents();
 setInterval(() => {
@@ -447,6 +569,7 @@ setInterval(() => {
   renderNextPlace();
   renderOpenButton();
   renderCountdown();
+  if (scene) sound.setNight(1 - scene.sunlight());
 }, TICK_MS);
 setInterval(renderCounter, FAST_TICK_MS);
 start();

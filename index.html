@@ -37,15 +37,31 @@
   <header class="topbar">
     <h1 class="brand">ISS Tracker</h1>
     <div class="actions">
+      <button type="button" id="sound-button" class="icon-button" data-i18n-attr="aria-label:sound;title:sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="when-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="when-off" d="m16 9.5 5 5m0-5-5 5" /></svg>
+      </button>
+      <button type="button" id="theme-button" class="icon-button" data-i18n-attr="aria-label:lightTheme;title:lightTheme" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="when-on" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /><g class="when-off"><circle cx="12" cy="12" r="4" /><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4" /></g></svg>
+      </button>
       <div class="lang" role="group" data-i18n-attr="aria-label:languageGroup">
         <button type="button" data-lang="tr" lang="tr" aria-label="Türkçe">TR</button>
         <span aria-hidden="true">|</span>
         <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
       </div>
-      <a class="link" href="https://github.com/murat-tokac/iss-tracker-hub" target="_blank"
+      <a class="link github" href="https://github.com/murat-tokac/iss-tracker-hub" target="_blank"
         rel="noopener noreferrer">GitHub</a>
     </div>
   </header>
+
+  <div id="views" class="views" hidden>
+    <button type="button" id="follow-button" class="secondary" data-i18n="followAgain" hidden></button>
+    <div class="segments" role="group" data-i18n-attr="aria-label:viewGroup">
+      <button type="button" data-view="chase" data-i18n="viewChase" aria-pressed="true"></button>
+      <button type="button" data-view="window" data-i18n="viewWindow" aria-pressed="false"></button>
+      <button type="button" data-view="globe" data-i18n="viewGlobe" aria-pressed="false"></button>
+      <button type="button" id="explore-button" data-i18n="explore" data-i18n-attr="title:exploreHint" aria-pressed="false"></button>
+    </div>
+  </div>
 
   <main class="stage">
     <div id="readout" aria-live="off">
@@ -63,6 +79,7 @@
     <div id="buttons" class="buttons" hidden>
       <button type="button" id="open-passes" class="primary"></button>
       <button type="button" id="replay" class="secondary"></button>
+      <button type="button" id="open-station" class="secondary" data-i18n="openStation"></button>
     </div>
     <div id="replay-bar" class="replay-bar" aria-hidden="true" hidden><span></span></div>
 
@@ -110,6 +127,23 @@
         </div>
       </section>
       <p class="note credit" data-i18n="credit"></p>
+    </div>
+  </dialog>
+
+  <dialog id="station-dialog" class="sheet-dialog" aria-labelledby="station-title">
+    <div class="sheet">
+      <header class="sheet-head">
+        <h2 id="station-title" data-i18n="stationTitle"></h2>
+        <button type="button" id="close-station" class="text-button" data-i18n="close"></button>
+      </header>
+      <div>
+        <div id="stream-screen" class="stream-screen"></div>
+        <div id="stream-tabs" class="segments stream-tabs" role="group" data-i18n-attr="aria-label:streamGroup"></div>
+        <p class="note"><span data-i18n="streamNote"></span> <a id="watch-link" target="_blank" rel="noopener noreferrer" data-i18n="watchOnYoutube"></a></p>
+      </div>
+      <h3 class="facts-title" data-i18n="factsTitle"></h3>
+      <ul id="facts" class="facts"></ul>
+      <p class="note credit"><a href="https://www.nasa.gov/international-space-station/space-station-facts-and-figures/" target="_blank" rel="noopener noreferrer" data-i18n="factsSource"></a> · <a href="https://github.com/murat-tokac/iss-tracker-hub" target="_blank" rel="noopener noreferrer" data-i18n="sourceCode"></a></p>
     </div>
   </dialog>
 

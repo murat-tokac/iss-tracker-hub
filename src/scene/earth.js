@@ -4,6 +4,7 @@ import nightUrl from "../textures/earth-night.jpg";
 import waterUrl from "../textures/earth-water.png";
 import heightUrl from "../textures/earth-topology.png";
 import { airColorGlsl } from "./atmosphere.js";
+import { createDetail, detailUniforms } from "./detail.js";
 
 // Height of the brightest topology pixel, in Earth radii. Real relief is about
 // 0.0014 (Everest); it is exaggerated so mountains show near the terminator.
@@ -34,6 +35,11 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D heightMap;
   uniform sampler2D cloudMap;
   uniform float cloudAmount;
+  uniform sampler2D detailDay;
+  uniform sampler2D detailNight;
+  uniform vec4 detailBox;
+  uniform float detailLod;
+  uniform float detailAmount;
   uniform vec3 sunDirection;
   uniform float bumpScale;
 
@@ -74,7 +80,8 @@ const fragmentShader = /* glsl */ `
   }
 
   float cloudAt(vec2 uv) {
-    return pow(smoothstep(0.16, 1.0, texture2D(cloudMap, uv).r), 1.25) * cloudAmount;
+    // The map is made from heat pictures, where cold winter ground looks like thin cloud.
+    return pow(smoothstep(0.3, 1.0, texture2D(cloudMap, uv).r), 1.4) * cloudAmount;
   }
 
   void main() {
@@ -90,6 +97,20 @@ const fragmentShader = /* glsl */ `
 
     float water = texture2D(waterMap, vUv).r;
     vec3 photo = texture2D(dayMap, vUv).rgb;
+    vec3 night = texture2D(nightMap, vUv).rgb;
+
+    // From afar the sharp patch only adds fine structure: it is divided by a blurred copy of
+    // itself, so its colours never clash with the photo around it. Up close it takes over.
+    float close = 1.0 - smoothstep(0.15, 0.6, length(toCamera));
+    vec2 patchUv = (vUv - detailBox.xy) / detailBox.zw;
+    vec2 inside = smoothstep(0.0, 0.08, patchUv) * smoothstep(0.0, 0.08, 1.0 - patchUv);
+    float sharp = inside.x * inside.y * detailAmount;
+    vec3 fine = texture2D(detailDay, patchUv).rgb;
+    vec3 coarse = textureLod(detailDay, patchUv, detailLod).rgb;
+    photo *= mix(vec3(1.0), clamp((fine + 0.015) / (coarse + 0.015), 0.35, 2.6), sharp);
+    photo = mix(photo, fine, sharp * close);
+    night = mix(night, texture2D(detailNight, patchUv).rgb, sharp);
+
     // The photo's deep oceans are almost black, so they get the blue the eye expects.
     vec3 ground = photo * mix(1.3, 0.8, water) + vec3(0.006, 0.032, 0.075) * water;
 
@@ -108,14 +129,16 @@ const fragmentShader = /* glsl */ `
     // Thicker cloud on the sunny side throws shade, which gives the tops some relief.
     float relief = clamp(1.0 + (cloudAt(vUv) - sunward) * 1.6 + detail * 0.35 * nearby, 0.45, 1.25);
 
-    vec3 surfaceNormal = bumpedNormal(normal, texture2D(heightMap, vUv).r * bumpScale);
+    vec3 surfaceNormal = bumpedNormal(normal, texture2D(heightMap, vUv).r * bumpScale * (1.0 - close));
     float diffuse = max(dot(surfaceNormal, sunDirection), 0.0);
+    // Like a camera, open up a little when only dim winter ground fills the frame.
+    diffuse = pow(diffuse, mix(1.0, 0.35, close));
     vec3 color = ground * sunlight * (0.1 + 1.0 * diffuse) * daylight * (1.0 - 0.55 * shadow);
 
     // Sun glint: a wide soft sheen and a tighter core, only on open water.
     vec3 halfVector = normalize(sunDirection + viewDirection + normal * 1e-4); // never zero length
     float mirror = max(dot(normal, halfVector), 0.0);
-    float glint = (pow(mirror, 16.0) * 0.022 + pow(mirror, 120.0) * 0.1) * (0.8 + 0.7 * detail);
+    float glint = (pow(mirror, 16.0) * 0.022 + pow(mirror, 120.0) * 0.1) * (0.8 + 0.7 * detail * (1.0 - close));
     color += sunlight * glint * water * daylight * (1.0 - cloud);
 
     // Moonlight: almost colourless, just enough to tell land from sea.
@@ -124,7 +147,6 @@ const fragmentShader = /* glsl */ `
 
     // The night photo tints land and ice blue. City lights are the only warm pixels in it,
     // so what is redder than it is blue is light and everything else is dropped.
-    vec3 night = texture2D(nightMap, vUv).rgb;
     float lamps = smoothstep(0.01, 0.26, night.r - night.b * 0.45);
     color += (vec3(1.0, 0.5, 0.17) * lamps + vec3(1.0, 0.8, 0.5) * lamps * lamps * 1.8) * 2.4
       * darkness * (1.0 - 0.4 * cloud);
@@ -144,7 +166,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function createEarth({ anisotropy, sunDirection }) {
+export function createEarth({ anisotropy, sunDirection, small }) {
   const material = new ShaderMaterial({
     uniforms: {
       dayMap: { value: null },
@@ -153,29 +175,37 @@ export function createEarth({ anisotropy, sunDirection }) {
       heightMap: { value: null },
       cloudMap: { value: null },
       cloudAmount: { value: 0 },
+      ...detailUniforms(),
       sunDirection: { value: sunDirection },
       bumpScale: { value: BUMP_SCALE },
     },
     vertexShader,
     fragmentShader,
   });
-  const mesh = new Mesh(new SphereGeometry(1, 256, 128), material);
+  const mesh = new Mesh(new SphereGeometry(1, 384, 192), material);
+
+  const detail = createDetail(material.uniforms, { small, anisotropy });
 
   return {
     object: mesh,
     loaded: loadTextures(material.uniforms, anisotropy),
     // Clouds come from another site, so the page never waits for them or depends on them.
-    async loadClouds(small) {
+    async loadClouds() {
       const size = small ? "2048x1024" : "4096x2048";
       const texture = await new TextureLoader().loadAsync(`${CLOUDS_URL}/${size}/clouds.jpg`);
       texture.wrapS = RepeatWrapping;
       texture.anisotropy = anisotropy;
       material.uniforms.cloudMap.value = texture;
     },
-    update(deltaSeconds) {
+    // `clouds` is how much of the cloud cover to show, from 0 to 1.
+    update(deltaSeconds, clouds) {
       const { cloudMap, cloudAmount } = material.uniforms;
-      if (cloudMap.value) cloudAmount.value = Math.min(cloudAmount.value + deltaSeconds / CLOUD_FADE_SECONDS, 1);
+      if (!cloudMap.value) return;
+      const step = deltaSeconds / CLOUD_FADE_SECONDS;
+      cloudAmount.value += Math.max(-step, Math.min(step, clouds - cloudAmount.value));
     },
+    updateDetail: detail.update,
+    dispose: detail.dispose,
   };
 }
 

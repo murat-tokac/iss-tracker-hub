@@ -66,7 +66,7 @@ export function createOrbitLine(orbit) {
     material.uniforms.nowFraction.value = 0.5 + (time - sampledAt) / (2 * HALF_SPAN_MS);
   }
 
-  return { object: mesh, update };
+  return { object: mesh, update, setColor: (hex) => material.uniforms.color.value.set(hex) };
 }
 
 // Samples the orbit in the Earth-fixed frame, so the path drifts west with

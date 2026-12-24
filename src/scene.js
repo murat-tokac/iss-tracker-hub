@@ -1,5 +1,7 @@
 import {
   ACESFilmicToneMapping,
+  Color,
+  MathUtils,
   DirectionalLight,
   PerspectiveCamera,
   PMREMGenerator,
@@ -13,6 +15,7 @@ import { createAtmosphere } from "./scene/atmosphere.js";
 import { createCameraRig } from "./scene/camera-rig.js";
 import { latLonToVector } from "./scene/coords.js";
 import { disposeObject } from "./scene/dispose.js";
+import { lookPoint } from "./scene/detail.js";
 import { createEarth } from "./scene/earth.js";
 import { createOrbitLine } from "./scene/orbit-line.js";
 import { createPassArc } from "./scene/pass-arc.js";
@@ -31,7 +34,7 @@ const FRAMES_PER_CHECK = 60;
 const SUN_INTENSITY = 3;
 const MODEL_URL = `${import.meta.env.BASE_URL}models/iss.glb`;
 
-export function createScene(container, { orbit, sunPosition, clock }) {
+export function createScene(container, { orbit, sunPosition, clock, onFree }) {
   let renderer;
   try {
     renderer = new WebGLRenderer({ antialias: true });
@@ -44,13 +47,15 @@ export function createScene(container, { orbit, sunPosition, clock }) {
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(35, 1, 0.02, 200);
+  const camera = new PerspectiveCamera(35, 1, 0.004, 200);
   // Earth, atmosphere and light all read this one vector, updated every frame.
   const sunDirection = new Vector3(1, 0, 0);
   const sunLight = new DirectionalLight(0xffffff, SUN_INTENSITY);
 
   const stars = createStars();
+  const small = Math.max(container.clientWidth, container.clientHeight) < 1000;
   const earth = createEarth({
+    small,
     anisotropy: Math.min(renderer.capabilities.getMaxAnisotropy(), 8),
     sunDirection,
   });
@@ -74,11 +79,12 @@ export function createScene(container, { orbit, sunPosition, clock }) {
   let environment = createEnvironment(renderer);
   scene.environment = environment.texture;
 
-  const rig = createCameraRig(camera, renderer.domElement);
+  const rig = createCameraRig(camera, renderer.domElement, { onFree });
   station.load(MODEL_URL).catch(() => {
     // Without the model the bright marker keeps showing the station.
   });
 
+  const saveData = navigator.connection?.saveData === true;
   let started = false;
   let disposed = false;
   let contextLost = false;
@@ -125,9 +131,14 @@ export function createScene(container, { orbit, sunPosition, clock }) {
     scene.environmentIntensity = 1.3 - 0.55 * sunlit;
     station.setGlow(1 - 0.85 * sunlit);
     orbitLine.update(now);
-    earth.update(deltaSeconds);
+    earth.update(deltaSeconds, rig.clouds);
     passArc.update(deltaSeconds);
     rig.update(deltaSeconds, time, station, sunDirection, clock.replaying);
+    const stationScale = rig.insideStation ? 0 : rig.stationScale;
+    station.object.visible = stationScale > 0.01;
+    station.object.scale.setScalar(Math.max(stationScale, 0.01));
+    orbitLine.object.visible = stationScale > 0.4;
+    if (!clock.replaying && !saveData) earth.updateDetail(camera, rig.detailSpan, time);
     renderer.render(scene, camera);
   }
 
@@ -178,7 +189,7 @@ export function createScene(container, { orbit, sunPosition, clock }) {
     renderFrame(performance.now());
     syncLoop();
     container.classList.add("ready");
-    earth.loadClouds(Math.max(container.clientWidth, container.clientHeight) < 1000).catch(() => {
+    earth.loadClouds().catch(() => {
       // Without the cloud service the sky is simply clear.
     });
   })();
@@ -192,6 +203,7 @@ export function createScene(container, { orbit, sunPosition, clock }) {
     renderer.domElement.removeEventListener("webglcontextlost", handleContextLost);
     renderer.domElement.removeEventListener("webglcontextrestored", handleContextRestored);
     rig.dispose();
+    earth.dispose();
     station.dispose();
     disposeObject(scene);
     environment.dispose();
@@ -214,6 +226,29 @@ export function createScene(container, { orbit, sunPosition, clock }) {
       rig.setFocus(null);
     },
     follow: () => rig.follow(),
+    setView: (view) => rig.setView(view),
+    explore({ lat, lon, height }) {
+      rig.explore(latLonToVector(lat, lon, 1, new Vector3()), height);
+    },
+    // The place in the middle of the view while the visitor explores, otherwise null.
+    lookingAt() {
+      if (!rig.free) return null;
+      const { x, y, z } = lookPoint(camera, new Vector3());
+      return {
+        lat: MathUtils.radToDeg(Math.asin(y)),
+        lon: MathUtils.radToDeg(Math.atan2(-z, x)),
+        flying: rig.flying,
+      };
+    },
+    // How much sunlight reaches the station, 0 to 1.
+    sunlight: () => sunlitFraction(station.position, sunDirection),
+    setTheme(light) {
+      scene.background = light ? new Color(0xc9dcec) : null;
+      atmosphere.setStrength(light ? 0.4 : 1);
+      stars.object.visible = !light;
+      sun.object.visible = !light;
+      orbitLine.setColor(light ? 0x1d3a5c : 0xdbe8ff);
+    },
     dispose,
   };
 }

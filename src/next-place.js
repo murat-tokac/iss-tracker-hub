@@ -12,8 +12,16 @@ export function findNextPlace(orbit, from) {
   const start = from.getTime();
   const current = placeAt(start).en;
   for (let time = start + STEP_MS; time <= start + LOOK_AHEAD_MS; time += STEP_MS) {
-    const place = placeAt(time);
-    if (place.en !== current) return { place, at: new Date(time) };
+    if (placeAt(time).en === current) continue;
+    // The border lies inside the last step; close in on it.
+    let before = time - STEP_MS;
+    let after = time;
+    while (after - before > 500) {
+      const middle = (before + after) / 2;
+      if (placeAt(middle).en === current) before = middle;
+      else after = middle;
+    }
+    return { place: placeAt(after), at: new Date(after) };
   }
   return null;
 }
