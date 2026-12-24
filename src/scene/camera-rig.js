@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { shiftInside } from "./framing.js";
 
 const MIN_FOLLOW_DISTANCE = 1.6;
 const MIN_FREE_DISTANCE = 1.1;
@@ -8,6 +9,7 @@ const WINDOW_FOV = 62;
 // Beyond this distance the view is a plain globe: no tilt, north up.
 const GLOBE_FROM = 2.4;
 const GLOBE_FULL = 3.4;
+const STATION_RADIUS = 0.15; // from the middle of the drawn model to its farthest corner
 const NORTH = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
@@ -26,6 +28,9 @@ export function createCameraRig(camera, domElement, { onFree }) {
   const step = new Quaternion();
   const offset = { x: 0, y: 0 };
   const spin = { x: 0, y: 0 };
+  let covered = { right: 0, bottom: 0 }; // by an open panel, as fractions of the screen
+  const cover = { right: 0, bottom: 0 }; // the same, but moving smoothly
+  let hold = 1; // how firmly the station is kept in view
   const pointers = new Map();
   let layout = layoutFor(1, 1);
   let size = { width: 1, height: 1 };
@@ -120,11 +125,35 @@ export function createCameraRig(camera, domElement, { onFree }) {
     camera.position.set(0, 0, distance).applyQuaternion(turn);
 
     const wanted = focus ? layout.focusOffset : sight ? layout.sightOffset : { x: layout.globeOffset.x * globe, y: layout.globeOffset.y * globe };
-    offset.x = MathUtils.lerp(offset.x, wanted.x, settle(2.2));
+    const glide = 1 - Math.exp(-4 * deltaSeconds);
+    cover.right = MathUtils.lerp(cover.right, covered.right, glide);
+    cover.bottom = MathUtils.lerp(cover.bottom, covered.bottom, glide);
+    const following = outside && !focus && !free;
+    offset.x = MathUtils.lerp(offset.x, wanted.x + (following ? covered.right / 2 : 0), settle(2.2));
     offset.y = MathUtils.lerp(offset.y, wanted.y, settle(2.2));
+    hold = MathUtils.lerp(hold, following ? 1 : 0, glide);
+    const kept = keepStationInView(station.position);
     camera.setViewOffset(
-      size.width, size.height, offset.x * size.width, offset.y * size.height, size.width, size.height,
+      size.width, size.height, (offset.x - kept.x) * size.width, (offset.y - kept.y) * size.height, size.width, size.height,
     );
+  }
+
+  // How far the picture must move so that the station is neither cut off nor behind a panel.
+  function keepStationInView(position) {
+    // Coming back from the other side of the Earth, the station only counts once it is near.
+    const strength = hold * (1 - MathUtils.smoothstep(turn.angleTo(goal), 1.1, 1.6));
+    if (strength < 0.001) return NO_SHIFT;
+    seen.copy(position).sub(camera.position).applyQuaternion(step.copy(camera.quaternion).invert());
+    if (seen.z > -0.05) return NO_SHIFT;
+    const perUnit = 0.5 / (-seen.z * Math.tan(MathUtils.degToRad(camera.fov / 2))); // of the screen height
+    const aspect = size.width / size.height;
+    const radius = STATION_RADIUS * perUnit;
+    const x = 0.5 + (seen.x * perUnit) / aspect - offset.x;
+    const y = 0.5 - seen.y * perUnit - offset.y;
+    return {
+      x: shiftInside(x, radius / aspect, 0, 1 - cover.right) * strength,
+      y: shiftInside(y, radius, 0, 1 - cover.bottom) * strength,
+    };
   }
 
   // Up-tilt that keeps the horizon at the same height on screen while near the Earth.
@@ -256,6 +285,10 @@ export function createCameraRig(camera, domElement, { onFree }) {
       size = { width, height };
       layout = layoutFor(width, height);
     },
+    // The part of the screen an open panel hides, see coveredBy().
+    setCovered(next) {
+      covered = next;
+    },
     // Shows a point on the Earth beside the panel; null goes back to the station.
     setFocus(center) {
       focus = center ? { center } : null;
@@ -313,6 +346,8 @@ export function createCameraRig(camera, domElement, { onFree }) {
   };
 }
 
+const NO_SHIFT = { x: 0, y: 0 };
+const seen = new Vector3();
 const upHint = new Vector3();
 const radial = new Vector3();
 const north = new Vector3();
@@ -376,7 +411,7 @@ function layoutFor(width, height) {
       fov: 50,
       horizon: 0.62,
       chaseDistance: 2.05,
-      stationAngle: { x: 0.02, y: 0.13 },
+      stationAngle: { x: 0, y: 0.13 },
       globeOffset: { x: 0, y: 0.14 },
       focusDistance: 2.5,
       focusAngle: 0,

@@ -1,15 +1,17 @@
 import "@fontsource-variable/instrument-sans";
 import "./style.css";
 import { downloadCalendarEvent } from "./calendar.js";
+import { cityFromLink, linkForCity } from "./city-link.js";
 import { createClock, REVOLUTION_MS } from "./clock.js";
 import { applyTranslations, compassNames, formatNumber, getLanguage, initLanguage, setLanguage, t } from "./i18n.js";
 import { findNextPlace } from "./next-place.js";
 import { createOrbit, findVisiblePasses, passTrack, sunPosition } from "./orbit.js";
+import { passQuality } from "./pass-quality.js";
 import {
   browserTimeZone,
   describeCountdown,
   describeNextPass,
-  describePassRow,
+  describePassRoute,
   formatTime,
   loadSavedCity,
   passDay,
@@ -19,12 +21,14 @@ import {
 } from "./passes.js";
 import { describePlace, withArticle } from "./place.js";
 import { createScene } from "./scene.js";
+import { coveredBy } from "./scene/framing.js";
 import { createSkyView } from "./sky-view.js";
 import { pickSight } from "./sights.js";
 import { createSound } from "./sound.js";
 import { createStationPanel } from "./station-panel.js";
 import { applyTheme, loadTheme } from "./theme.js";
 import { loadTle } from "./tle.js";
+import { loadClouds, skyAt } from "./weather.js";
 
 const PASS_DAYS = 5;
 const SAME_PASS_MS = 60_000; // start times closer than this belong to the same pass
@@ -32,6 +36,8 @@ const MAX_PASSES = 5;
 const TICK_MS = 1000;
 const SIGHT_REACH = 5; // degrees away from a sight before its text goes
 const FAST_TICK_MS = 100; // the distance counter should visibly run
+const QUALITY_KEYS = { weak: "qualityWeak", good: "qualityGood", great: "qualityGreat" };
+const SKY_KEYS = { clear: "skyClear", partly: "skyPartly", overcast: "skyOvercast" };
 const GEOLOCATION_TIMEOUT_MS = 15_000;
 const ORBIT_REFRESH_MS = 6 * 3_600_000;
 const ORBIT_RETRY_MS = 3_600_000;
@@ -77,6 +83,7 @@ const els = {
   nextDay: $("next-day"),
   nextTime: $("next-time"),
   countdown: $("countdown"),
+  verdict: $("verdict"),
   sky: $("sky"),
   calendarButton: $("calendar-button"),
   morePasses: $("more-passes"),
@@ -104,8 +111,9 @@ let sceneStarted = false;
 let observer = null;
 let latestRequest = 0; // a slow answer is ignored once a newer search or location request started
 let statusKey = null;
-const result = { city: null, passes: [], track: null, selected: 0, computedAt: null };
+const result = { city: null, passes: [], track: null, selected: 0, computedAt: null, clouds: null };
 let upcoming = null; // the next country or sea on the way
+const linkedCity = cityFromLink(location.href); // shown at once, but it does not replace the saved city
 let home = null; // the saved city and its next pass, shown on the main button
 
 function setText(el, text) {
@@ -299,6 +307,7 @@ function refreshPasses() {
   computePasses(result.city);
   const index = result.passes.findIndex(({ start }) => Math.abs(start.time - chosen) < SAME_PASS_MS);
   selectPass(Math.max(index, 0));
+  updateClouds();
 }
 
 function setStatus(key) {
@@ -321,9 +330,50 @@ function renderResult() {
   els.nextDay.textContent = passDay(pass, city.timeZone, computedAt);
   els.nextTime.textContent = passTime(pass, city.timeZone);
   els.nextPass.textContent = describeNextPass(pass);
+  els.verdict.replaceChildren(qualityBadge(pass), textSpan("sky-note", ""));
   els.sky.replaceChildren(createSkyView(result.track, compassNames()));
   renderCountdown();
   els.morePasses.replaceChildren(...passes.slice(0, MAX_PASSES).map(passRow));
+  renderSky();
+}
+
+// Fills in the forecast without rebuilding the list, because it arrives later than the passes.
+function renderSky() {
+  const { passes, selected, clouds } = result;
+  const skyOf = (pass) => {
+    const sky = skyAt(clouds, pass.start.time);
+    return sky ? t(SKY_KEYS[sky]) : "";
+  };
+  const sky = skyOf(passes[selected]);
+  els.verdict.lastElementChild.textContent = sky && t("forecast", { sky: sky.toLocaleLowerCase(getLanguage()) });
+  els.morePasses.querySelectorAll(".row-sky").forEach((note, index) => {
+    note.textContent = skyOf(passes[index]);
+  });
+}
+
+// The passes are already on screen; without an answer the page just does not mention the sky.
+async function updateClouds() {
+  const { city } = result;
+  try {
+    const clouds = await loadClouds(city);
+    if (result.city !== city) return;
+    result.clouds = clouds;
+  } catch {
+    return;
+  }
+  if (result.passes.length > 0) renderSky();
+}
+
+function qualityBadge(pass) {
+  const quality = passQuality(pass);
+  return textSpan(`quality ${quality}`, t(QUALITY_KEYS[quality]));
+}
+
+function textSpan(className, text) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
 }
 
 function passRow(pass, index) {
@@ -331,7 +381,12 @@ function passRow(pass, index) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = describePassRow(pass, city.timeZone, computedAt);
+  const when = `${passDay(pass, city.timeZone, computedAt)} ${passTime(pass, city.timeZone)}`;
+  // The spaces keep the parts apart for screen readers.
+  button.append(
+    textSpan("row-when", when), " ", qualityBadge(pass), " ",
+    textSpan("row-route", describePassRoute(pass)), " ", textSpan("row-sky", ""),
+  );
   button.setAttribute("aria-pressed", String(index === selected));
   button.addEventListener("click", () => {
     selectPass(index);
@@ -400,8 +455,11 @@ function showCity(city, persist) {
   els.choices.replaceChildren();
   setObserver({ lat: city.lat, lon: city.lon });
 
+  result.clouds = null;
+  history.replaceState(history.state, "", linkForCity(location.href, city));
   computePasses(city);
   selectPass(0);
+  updateClouds();
   sound.whoosh();
   if (persist) updateHome(city);
   els.resultCity.focus({ preventScroll: true });
@@ -484,15 +542,22 @@ async function onLocate() {
   );
 }
 
-function openDialog() {
+// The main button counts down to the saved city, so that is the city it opens.
+function openDialog(city = home?.city ?? result.city) {
   if (clock.replaying) toggleReplay();
   els.cityInput.value = "";
   setStatus(null);
   els.choices.replaceChildren();
   els.dialog.showModal();
-  const city = result.city ?? loadSavedCity();
   if (city) showCity(city, false);
   else els.cityInput.focus();
+}
+
+// Tells the camera which part of the screen is hidden behind an open panel.
+function updateCovered() {
+  const open = [els.dialog, els.stationDialog].find((dialog) => dialog.open);
+  const panel = open && { width: open.offsetWidth, height: open.offsetHeight };
+  scene?.setCovered(coveredBy(panel, { width: innerWidth, height: innerHeight }));
 }
 
 async function startScene() {
@@ -501,6 +566,7 @@ async function startScene() {
   try {
     await created.ready;
     scene = created;
+    updateCovered();
     els.views.hidden = false;
     renderTheme();
   } catch {
@@ -551,6 +617,7 @@ async function start() {
   renderNextPlace();
   renderReadout();
   if (!sceneStarted) startScene();
+  if (linkedCity) openDialog(linkedCity);
 }
 
 function wireEvents() {
@@ -561,7 +628,7 @@ function wireEvents() {
     });
   }
   els.retryButton.addEventListener("click", start);
-  els.openButton.addEventListener("click", openDialog);
+  els.openButton.addEventListener("click", () => openDialog());
   els.replayButton.addEventListener("click", toggleReplay);
   for (const button of els.viewButtons) {
     button.addEventListener("click", () => chooseView(button.dataset.view));
@@ -590,14 +657,17 @@ function wireEvents() {
       if (event.target === dialog) dialog.close();
     });
   }
+  // Fires when a panel opens, closes or changes its height.
+  const panelSize = new ResizeObserver(updateCovered);
+  for (const dialog of [els.dialog, els.stationDialog]) panelSize.observe(dialog);
   els.calendarButton.addEventListener("click", addToCalendar);
   els.form.addEventListener("submit", onSearch);
   els.locateButton.addEventListener("click", onLocate);
 }
 
 initLanguage();
-const savedCity = loadSavedCity();
-if (savedCity) observer = { lat: savedCity.lat, lon: savedCity.lon };
+const firstCity = linkedCity ?? loadSavedCity();
+if (firstCity) observer = { lat: firstCity.lat, lon: firstCity.lon };
 renderTheme();
 renderLanguage();
 wireEvents();

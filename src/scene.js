@@ -226,6 +226,7 @@ export function createScene(container, { orbit, sunPosition, clock, onFree }) {
       rig.setFocus(null);
     },
     follow: () => rig.follow(),
+    setCovered: (covered) => rig.setCovered(covered),
     setView: (view) => rig.setView(view),
     explore({ lat, lon, height }) {
       rig.explore(latLonToVector(lat, lon, 1, new Vector3()), height);

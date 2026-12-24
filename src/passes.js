@@ -1,8 +1,11 @@
 import { compass, getLanguage, t } from "./i18n.js";
+import { passMinutes } from "./pass-quality.js";
 
 const STORAGE_KEY = "city";
 const SEARCH_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const SEARCH_TIMEOUT_MS = 10_000;
+const MAX_CITIES = 5;
+const SEARCH_COUNT = "20"; // more than shown, because mountains and airports are dropped
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 
@@ -10,7 +13,7 @@ export function browserTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-function isValidTimeZone(timeZone) {
+export function isValidTimeZone(timeZone) {
   try {
     new Intl.DateTimeFormat("en", { timeZone });
     return true;
@@ -36,16 +39,24 @@ function toCity(result, language) {
   };
 }
 
+// GeoNames codes: PPL, PPLA, PPLC... are populated places; MTS is mountains, AIRP an airport.
+function isTown(result) {
+  return result.feature_code?.startsWith("PPL") ?? false;
+}
+
 // Throws on network errors, timeouts and non-2xx answers. Resolves to [] when nothing matches.
 export async function searchCities(name, language) {
-  const query = new URLSearchParams({ name, count: "5", language, format: "json" });
+  const query = new URLSearchParams({ name, count: SEARCH_COUNT, language, format: "json" });
   const response = await fetch(`${SEARCH_URL}?${query}`, {
     signal: AbortSignal.timeout?.(SEARCH_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`City search failed with status ${response.status}`);
   const data = await response.json();
   // Open-Meteo leaves out "results" entirely when there is no match.
-  return (data.results ?? []).map((result) => toCity(result, language));
+  return (data.results ?? [])
+    .filter(isTown)
+    .slice(0, MAX_CITIES)
+    .map((result) => toCity(result, language));
 }
 
 function isValidCity(city) {
@@ -113,10 +124,6 @@ export function formatTime(date, timeZone) {
   return `${partValue(parts, "hour")}.${partValue(parts, "minute")}`;
 }
 
-function passMinutes(pass) {
-  return Math.max(1, Math.round((pass.end.time - pass.start.time) / MS_PER_MINUTE));
-}
-
 export function describeNextPass(pass) {
   const minutes = passMinutes(pass);
   return t("nextPass", {
@@ -149,10 +156,8 @@ export function describeCountdown(pass, now) {
   return t("startsIn", { duration: parts.join(" ") });
 }
 
-export function describePassRow(pass, timeZone, now) {
-  return t("passRow", {
-    day: dayLabel(pass.start.time, timeZone, now),
-    time: formatTime(pass.start.time, timeZone),
+export function describePassRoute(pass) {
+  return t("passRoute", {
     from: compass(pass.start.azimuth, "name"),
     to: compass(pass.end.azimuth, "name"),
     duration: t("minutesShort", { n: passMinutes(pass) }),
