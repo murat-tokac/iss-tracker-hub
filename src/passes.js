@@ -13,7 +13,7 @@ export function browserTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-function isValidTimeZone(timeZone) {
+export function isValidTimeZone(timeZone) {
   try {
     new Intl.DateTimeFormat("en", { timeZone });
     return true;

@@ -1,6 +1,7 @@
 import "@fontsource-variable/instrument-sans";
 import "./style.css";
 import { downloadCalendarEvent } from "./calendar.js";
+import { cityFromLink, linkForCity } from "./city-link.js";
 import { createClock, REVOLUTION_MS } from "./clock.js";
 import { applyTranslations, compassNames, formatNumber, getLanguage, initLanguage, setLanguage, t } from "./i18n.js";
 import { findNextPlace } from "./next-place.js";
@@ -112,6 +113,7 @@ let latestRequest = 0; // a slow answer is ignored once a newer search or locati
 let statusKey = null;
 const result = { city: null, passes: [], track: null, selected: 0, computedAt: null, clouds: null };
 let upcoming = null; // the next country or sea on the way
+const linkedCity = cityFromLink(location.href); // shown at once, but it does not replace the saved city
 let home = null; // the saved city and its next pass, shown on the main button
 
 function setText(el, text) {
@@ -454,6 +456,7 @@ function showCity(city, persist) {
   setObserver({ lat: city.lat, lon: city.lon });
 
   result.clouds = null;
+  history.replaceState(history.state, "", linkForCity(location.href, city));
   computePasses(city);
   selectPass(0);
   updateClouds();
@@ -539,13 +542,13 @@ async function onLocate() {
   );
 }
 
-function openDialog() {
+// The main button counts down to the saved city, so that is the city it opens.
+function openDialog(city = home?.city ?? result.city) {
   if (clock.replaying) toggleReplay();
   els.cityInput.value = "";
   setStatus(null);
   els.choices.replaceChildren();
   els.dialog.showModal();
-  const city = result.city ?? loadSavedCity();
   if (city) showCity(city, false);
   else els.cityInput.focus();
 }
@@ -614,6 +617,7 @@ async function start() {
   renderNextPlace();
   renderReadout();
   if (!sceneStarted) startScene();
+  if (linkedCity) openDialog(linkedCity);
 }
 
 function wireEvents() {
@@ -624,7 +628,7 @@ function wireEvents() {
     });
   }
   els.retryButton.addEventListener("click", start);
-  els.openButton.addEventListener("click", openDialog);
+  els.openButton.addEventListener("click", () => openDialog());
   els.replayButton.addEventListener("click", toggleReplay);
   for (const button of els.viewButtons) {
     button.addEventListener("click", () => chooseView(button.dataset.view));
@@ -662,8 +666,8 @@ function wireEvents() {
 }
 
 initLanguage();
-const savedCity = loadSavedCity();
-if (savedCity) observer = { lat: savedCity.lat, lon: savedCity.lon };
+const firstCity = linkedCity ?? loadSavedCity();
+if (firstCity) observer = { lat: firstCity.lat, lon: firstCity.lon };
 renderTheme();
 renderLanguage();
 wireEvents();
