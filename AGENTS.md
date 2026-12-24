@@ -28,17 +28,17 @@ Branches build on each other in this order, because most of them share files. Me
 
 | # | Item | Owner | Branch | Files | Status |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Rules and work list | Claude | `chore/agents-md` | `AGENTS.md` | ready for review, not merged |
-| A1 | Catch a failed service worker registration | Claude | `fix/sw-register` | `public/registerSW.js` | ready for review, not merged |
-| A2 | City search shows only towns and cities | Claude | `fix/city-search` | `src/passes.js` | ready for review, not merged |
-| A3 | Keep the station inside the visible area | Claude | `fix/framing` | `src/scene/camera-rig.js`, `src/scene.js`, `src/main.js` | ready for review, not merged |
-| B1 | Pass quality: weak, good, very good | Claude | `feat/pass-quality` | `src/pass-quality.js`, `src/passes.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | ready for review, not merged |
-| B2 | Cloud forecast at pass time | Claude | `feat/pass-weather` | `src/weather.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | ready for review, not merged |
-| B3 | Chosen city in the address | Claude | `feat/share-link` | `src/city-link.js`, `src/main.js` | ready for review, not merged |
-| C2 | Tests on every push and pull request | Claude | `ci/tests` | `.github/workflows/test.yml`, `README.md` | ready for review, not merged |
-| C1 | README: architecture and technical decisions | Claude | `docs/readme` | `README.md` | ready for review, not merged |
-| C3 | Release notes draft | Claude | `docs/release-notes` | `CHANGELOG.md`, `docs/releases/`, `package.json` | ready for review, not merged |
-| G1 | Review of A1 to B3, findings only | Gemini (proposed) | none | none | open |
-| G2 | Short GIF of the page for the README | Gemini (proposed) | `docs/readme-gif` | `docs/demo.gif`, `README.md` | open, after C1 |
+| 0 | Rules and work list | Claude | `chore/agents-md` | `AGENTS.md` | merged with v2.3.0 |
+| A1 | Catch a failed service worker registration | Claude | `fix/sw-register` | `public/registerSW.js` | merged with v2.3.0 |
+| A2 | City search shows only towns and cities | Claude | `fix/city-search` | `src/passes.js` | merged with v2.3.0 |
+| A3 | Keep the station inside the visible area | Claude | `fix/framing` | `src/scene/camera-rig.js`, `src/scene.js`, `src/main.js` | merged with v2.3.0 |
+| B1 | Pass quality: weak, good, very good | Claude | `feat/pass-quality` | `src/pass-quality.js`, `src/passes.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | merged with v2.3.0 |
+| B2 | Cloud forecast at pass time | Claude | `feat/pass-weather` | `src/weather.js`, `src/main.js`, `src/i18n.js`, `src/style.css`, `index.html` | merged with v2.3.0 |
+| B3 | Chosen city in the address | Claude | `feat/share-link` | `src/city-link.js`, `src/main.js` | merged with v2.3.0 |
+| C2 | Tests on every push and pull request | Claude | `ci/tests` | `.github/workflows/test.yml`, `README.md` | merged with v2.3.0 |
+| C1 | README: architecture and technical decisions | Claude | `docs/readme` | `README.md` | merged with v2.3.0 |
+| C3 | Release notes draft | Claude | `docs/release-notes` | `CHANGELOG.md`, `docs/releases/`, `package.json` | merged with v2.3.0 |
+| G1 | Review of A1 to B3, findings only | not assigned | none | none | on hold, do not start |
+| G2 | Short GIF of the page for the README | not assigned | `docs/readme-gif` | `docs/demo.gif`, `README.md` | on hold, do not start |
 
 Why this split: A3 to B3 all change `src/main.js`, so one owner does them in a row. A review by a different model and the separate GIF can go on beside that without touching the same files.
